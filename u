@@ -3,30 +3,30 @@
 #   curl -sL https://github.com/meloodguy-lab/ufast-updates/raw/main/u | bash
 main() {
 B=https://raw.githubusercontent.com/meloodguy-lab/ufast-updates/main; M=/run/ufast/medium
-say() { printf '\n%s\n' "$*"; }; stop() { say "$1"; say "$2"; exit 1; }
-[ -f /opt/ufast/pc.py ] || stop "هذا الأمر يعمل داخل ufast فقط" "NOT UFAST"
+say() { printf '\n%s\n' "$*"; }; stop() { say "$1"; exit 1; }
+[ -f /opt/ufast/pc.py ] || stop "NOT UFAST - run this inside ufast"
 now=$(cat /opt/ufast/version 2>/dev/null || echo 0); T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
-say "ufast $now ... جار البحث عن تحديث"
-curl -fsSL --retry 3 -o "$T/j" "$B/latest.json" || stop "تعذر الاتصال. تأكد من الإنترنت ثم أعد الأمر" "NO INTERNET"
+say "ufast $now - looking for an update"
+curl -fsSL --retry 3 -o "$T/j" "$B/latest.json" || stop "NO INTERNET - connect, then try again"
 read -r v f h < <(python3 -I -c 'import json,re,sys
 j=json.load(open(sys.argv[1])); f=j["file"]; h=j["sha256"]
 assert re.fullmatch(r"ufast-upd-[\w.]+\.squashfs",f) and re.fullmatch(r"[0-9a-f]{64}",h) and re.fullmatch(r"[0-9.]+",j["version"])
-print(j["version"],f,h)' "$T/j") || stop "ملف التحديثات غير مفهوم" "BAD LIST"
-[ "$now" != "$v" ] && [ "$(printf '%s\n' "$now" "$v" | sort -V | tail -1)" = "$v" ] || { say "نظامك محدث: $now"; say "ALREADY UP TO DATE"; exit 0; }
-say "جار تنزيل $v"
-curl -fL --retry 3 -# -o "$T/$f" "$B/updates/$f" || stop "لم يكتمل التنزيل. أعد الأمر" "DOWNLOAD FAILED"
-echo "$h  $T/$f" | sha256sum -c --status || stop "الملف وصل ناقصا. أعد الأمر" "BAD FILE"
+print(j["version"],f,h)' "$T/j") || stop "BAD LIST"
+[ "$now" != "$v" ] && [ "$(printf '%s\n' "$now" "$v" | sort -V | tail -1)" = "$v" ] || { say "ALREADY UP TO DATE ($now)"; exit 0; }
+say "downloading $v"
+curl -fL --retry 3 -# -o "$T/$f" "$B/updates/$f" || stop "DOWNLOAD FAILED - try again"
+echo "$h  $T/$f" | sha256sum -c --status || stop "BAD FILE - try again"
 if mountpoint -q $M; then
-  grep -qs ufast-updates /etc/initramfs-tools/scripts/ufast /usr/share/initramfs-tools/scripts/ufast || stop "نسختك $now أقدم من أن تقبل التحديثات. تحتاج نسخة 9.5 كاملة" "TOO OLD"
+  grep -qs ufast-updates /etc/initramfs-tools/scripts/ufast /usr/share/initramfs-tools/scripts/ufast || stop "TOO OLD ($now) - needs the full 9.5 stick"
   if sudo -n /usr/lib/ufast/guard update "$T/$f" 2>/dev/null && cmp -s "$T/$f" "$M/ufast-updates/$f"; then
-    say "تم تركيب $v على الفلاش. أعد تشغيل الجهاز الآن"; say "DONE - RESTART NOW"; exit 0
+    say "DONE ($v) - RESTART NOW"; exit 0
   fi
-  stop "الفلاش مقفل للقراءة فقط، لأنه محروق بوضع DD. أعد حرقه في Rufus بوضع ISO" "STICK IS READ-ONLY ($(findmnt -no FSTYPE $M))"
+  stop "STICK IS READ-ONLY ($(findmnt -no FSTYPE $M)) - burn it again in Rufus, ISO mode"
 fi
 # ufast installed on the disk: the new files go straight in, after the computer's password
-say "اكتب كلمة مرور الجهاز إن طلبها"
+say "type this computer's password if asked"
 mkdir "$T/m" && sudo mount -t squashfs -o loop,ro "$T/$f" "$T/m" </dev/tty && sudo cp -a "$T/m/opt/ufast/." /opt/ufast/; r=$?; sudo umount "$T/m" 2>/dev/null
-[ $r = 0 ] && [ "$(cat /opt/ufast/version)" = "$v" ] || stop "لم يكتمل التركيب" "FAILED"
-sync; say "تم تركيب $v. أعد تشغيل الجهاز الآن"; say "DONE - RESTART NOW"
+[ $r = 0 ] && [ "$(cat /opt/ufast/version)" = "$v" ] || stop "FAILED"
+sync; say "DONE ($v) - RESTART NOW"
 }
 main  # last line, so a half-arrived script does nothing
