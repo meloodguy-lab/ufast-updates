@@ -2,304 +2,82 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<title>ufast — نظام عربي إسلامي للجوال والكمبيوتر</title>
+<title>ufast نظام عربي إسلامي لجوالك وكمبيوترك</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="ufast نظام تشغيل عربي إسلامي كامل، للجوال والكمبيوتر. القرآن والتلاوات، مواقيت الصلاة والقبلة لكل مدن العالم، الأذكار والمكتبة، تواصل بمكالمات مشفّرة، والمساعد ميرو. مجاني، بلا حساب ولا تتبع، بأربع وعشرين لغة.">
-<meta property="og:title" content="ufast — نظام عربي إسلامي">
-<meta property="og:description" content="نظام تشغيل عربي إسلامي كامل للجوال والكمبيوتر. مجاني، بلا تتبع، بأربع وعشرين لغة.">
-<meta property="og:image" content="img/desk.webp">
-<meta property="og:type" content="website">
-<meta name="theme-color" content="#0b1726">
-<link rel="icon" href="img/orb.webp">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@500;600;700&family=Readex+Pro:wght@300;400;500;600&display=swap" rel="stylesheet">
-<style>
-:root{
-  --bg:#0a1521; --bg2:#0e1d30; --card:#13263c; --card2:#16304c;
-  --ink:#eaf2fb; --mut:#9fb4cc; --line:#23405f;
-  --gold:#ffb64d; --turq:#2ff5b0; --lapis:#4f9bff; --rose:#ff5b86; --violet:#9a7bff;
-  --ui:'Readex Pro',system-ui,'Segoe UI',Tahoma,sans-serif; --kufi:'Reem Kufi',var(--ui);
-  --max:1120px; --r:20px;
-}
-*{box-sizing:border-box;margin:0;padding:0}
-html{scroll-behavior:smooth}
-body{font-family:var(--ui);color:var(--ink);background:var(--bg);line-height:1.75;-webkit-font-smoothing:antialiased;overflow-x:hidden}
-a{color:inherit;text-decoration:none}
-img{max-width:100%;display:block}
-.wrap{max-width:var(--max);margin:0 auto;padding:0 22px}
-h1,h2,h3{font-family:var(--kufi);font-weight:600;line-height:1.3;letter-spacing:-.01em}
-section{position:relative}
-
-/* ---------- top bar ---------- */
-header.nav{position:sticky;top:0;z-index:40;backdrop-filter:blur(14px);background:rgba(10,21,33,.72);border-bottom:1px solid #ffffff14}
-.nav .wrap{display:flex;align-items:center;gap:14px;height:64px}
-.brand{display:flex;align-items:center;gap:11px;font-family:var(--kufi);font-size:22px;font-weight:700}
-.brand img{width:34px;height:34px}
-.nav nav{margin-inline-start:auto;display:flex;gap:26px;font-size:15px;color:var(--mut)}
-.nav nav a:hover{color:var(--ink)}
-.nav .cta{margin-inline-start:0}
-@media(max-width:720px){.nav nav{display:none}}
-
-.btn{display:inline-flex;align-items:center;gap:9px;font-family:var(--ui);font-weight:600;font-size:16px;padding:13px 24px;border-radius:14px;border:0;cursor:pointer;transition:transform .12s ease,box-shadow .12s ease;white-space:nowrap}
-.btn:hover{transform:translateY(-2px)}
-.btn.p{background:linear-gradient(130deg,var(--gold),#ff8a3d);color:#2a1800;box-shadow:0 10px 24px -10px #ff9a3dcc}
-.btn.s{background:#ffffff14;color:var(--ink);border:1px solid #ffffff2b}
-.btn.s:hover{background:#ffffff1f}
-.btn svg{width:20px;height:20px;flex:none}
-.btn.sm{padding:9px 16px;font-size:14px;border-radius:11px}
-
-/* ---------- hero ---------- */
-.hero{padding:70px 0 40px;text-align:center;overflow:hidden}
-.hero::before{content:"";position:absolute;inset:-40% -20% auto -20%;height:900px;z-index:-1;
-  background:
-   radial-gradient(1100px 520px at 50% -4%, #2a1b4e 0%, #16284a 34%, #0b1726 66%, var(--bg) 100%),
-   radial-gradient(600px 300px at 82% 8%, #b8562e55, transparent 60%),
-   radial-gradient(520px 280px at 16% 2%, #0e5a5533, transparent 60%)}
-.rays{position:absolute;inset:-40% -20% auto -20%;height:760px;z-index:-1;opacity:.5;
-  background:conic-gradient(from 180deg at 50% 0%, #ffffff00 0deg, #ffd98a14 12deg, #ffffff00 24deg, #ffffff00 336deg, #7fe9ff14 348deg, #ffffff00 360deg)}
-.horb{width:122px;height:122px;margin:0 auto 22px;filter:drop-shadow(0 14px 40px #ffb64d4d)}
-.ver{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;color:var(--gold);background:#ffb64d1a;border:1px solid #ffb64d40;padding:5px 13px;border-radius:999px;margin-bottom:20px;font-weight:500}
-.ver b{color:var(--ink)}
-.hero h1{font-size:clamp(40px,7vw,76px);font-weight:700;letter-spacing:-.02em;margin-bottom:8px;
-  background:linear-gradient(120deg,#fff 20%,#ffe6b8 60%,#9fe9ff);-webkit-background-clip:text;background-clip:text;color:transparent}
-.hero .tag{font-size:clamp(18px,2.6vw,24px);color:var(--ink);font-family:var(--kufi);font-weight:500;margin-bottom:10px}
-.hero p.sub{max-width:620px;margin:0 auto 30px;color:var(--mut);font-size:17px}
-.dl-row{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
-.dl-note{margin-top:14px;color:var(--mut);font-size:13.5px}
-
-.shot{max-width:980px;margin:46px auto 0;border-radius:var(--r);overflow:hidden;border:1px solid var(--line);box-shadow:0 40px 90px -40px #000c,0 0 0 1px #ffffff0a inset;position:relative}
-.shot img{width:100%}
-.shot::after{content:"";position:absolute;inset:0;border-radius:var(--r);box-shadow:inset 0 1px 0 #ffffff1a;pointer-events:none}
-
-/* ---------- strip ---------- */
-.strip{border-top:1px solid #ffffff10;border-bottom:1px solid #ffffff10;background:#ffffff06;margin-top:64px}
-.strip .wrap{display:flex;flex-wrap:wrap;gap:10px 40px;justify-content:center;padding:20px 22px;color:var(--mut);font-size:14.5px}
-.strip b{color:var(--ink);font-weight:600}
-.strip span{display:inline-flex;align-items:center;gap:8px}
-.dot{width:7px;height:7px;border-radius:50%;background:var(--turq);box-shadow:0 0 10px var(--turq)}
-
-/* ---------- features ---------- */
-.sec{padding:84px 0}
-.sec h2{font-size:clamp(28px,4vw,40px);text-align:center;margin-bottom:12px}
-.sec .lead{text-align:center;color:var(--mut);max-width:640px;margin:0 auto 52px;font-size:17px}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
-@media(max-width:860px){.grid{grid-template-columns:repeat(2,1fr)}}
-@media(max-width:560px){.grid{grid-template-columns:1fr}}
-.feat{background:linear-gradient(160deg,var(--card),#0f2032);border:1px solid var(--line);border-radius:var(--r);padding:26px 24px;transition:border-color .15s,transform .15s}
-.feat:hover{border-color:#3a6da0;transform:translateY(-3px)}
-.feat .ic{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;margin-bottom:16px}
-.feat .ic svg{width:27px;height:27px;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
-.feat h3{font-size:19px;margin-bottom:7px}
-.feat p{color:var(--mut);font-size:15px}
-
-/* ---------- split showcase ---------- */
-.show{display:grid;grid-template-columns:1fr 1fr;gap:54px;align-items:center}
-.show.rev{direction:ltr}.show.rev>*{direction:rtl}
-@media(max-width:820px){.show{grid-template-columns:1fr;gap:30px}}
-.show h2{text-align:start;margin-bottom:16px}
-.show .lead{text-align:start;margin:0 0 22px}
-.show ul{list-style:none;display:flex;flex-direction:column;gap:12px}
-.show li{display:flex;gap:12px;color:var(--ink);font-size:16px}
-.show li svg{width:22px;height:22px;flex:none;stroke:var(--turq);fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;margin-top:3px}
-.show li small{display:block;color:var(--mut);font-size:13.5px;font-weight:400}
-.media{border-radius:var(--r);overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 70px -40px #000c}
-.phones{display:flex;gap:16px;justify-content:center}
-.phones img{width:46%;max-width:230px;border-radius:26px;border:1px solid var(--line);box-shadow:0 26px 60px -30px #000c}
-
-/* ---------- languages ---------- */
-.langs{display:flex;flex-wrap:wrap;gap:9px;justify-content:center;max-width:860px;margin:0 auto}
-.langs span{background:#ffffff0d;border:1px solid var(--line);border-radius:999px;padding:7px 15px;font-size:14.5px;color:var(--mut)}
-.langs span:first-child{background:#ffb64d1f;border-color:#ffb64d55;color:var(--ink)}
-
-/* ---------- download ---------- */
-#download{background:radial-gradient(900px 500px at 50% 0%, #15294733, transparent 70%)}
-.dcards{display:grid;grid-template-columns:1fr 1fr;gap:22px}
-@media(max-width:760px){.dcards{grid-template-columns:1fr}}
-.dcard{background:linear-gradient(160deg,var(--card2),#102033);border:1px solid var(--line);border-radius:var(--r);padding:30px}
-.dcard .top{display:flex;align-items:center;gap:14px;margin-bottom:8px}
-.dcard .top .ic{width:48px;height:48px;border-radius:13px;display:grid;place-items:center;flex:none}
-.dcard .top .ic svg{width:26px;height:26px;stroke:#0a1521;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.dcard h3{font-size:22px}
-.dcard .meta{color:var(--mut);font-size:13.5px;margin-bottom:18px}
-.dcard .btn{width:100%;justify-content:center;margin-bottom:14px}
-.dcard ol,.dcard ul{margin:0 18px 0 0;color:var(--mut);font-size:14.5px;display:flex;flex-direction:column;gap:7px}
-.dcard code{font-family:ui-monospace,monospace;background:#0a1521;border:1px solid var(--line);border-radius:8px;padding:2px 7px;font-size:12.5px;color:#cfe3ff;direction:ltr;display:inline-block;word-break:break-all}
-.hash{margin-top:16px;font-size:12px;color:var(--mut)}
-.hash code{display:block;margin-top:5px;padding:9px 11px;line-height:1.5}
-details{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
-summary{cursor:pointer;color:var(--turq);font-size:14.5px;font-weight:500;list-style:none}
-summary::-webkit-details-marker{display:none}
-summary::before{content:"▸ ";}
-details[open] summary::before{content:"▾ ";}
-.parts{margin-top:12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:7px}
-.parts a{font-family:ui-monospace,monospace;font-size:12px;background:#0a1521;border:1px solid var(--line);border-radius:8px;padding:7px 9px;color:#bcd4f0;text-align:center;direction:ltr}
-.parts a:hover{border-color:var(--turq);color:#fff}
-.update-note{text-align:center;margin-top:34px;color:var(--mut);font-size:15px}
-.update-note b{color:var(--ink)}
-
-/* ---------- footer ---------- */
-footer{border-top:1px solid #ffffff12;padding:46px 0 60px;color:var(--mut);font-size:14px;text-align:center;margin-top:30px}
-footer .warn{max-width:640px;margin:0 auto 22px;background:#ffb64d10;border:1px solid #ffb64d33;border-radius:14px;padding:14px 18px;color:#ffe2b0;font-size:14px}
-footer a{color:var(--turq)}
-footer .fbrand{display:inline-flex;align-items:center;gap:9px;font-family:var(--kufi);font-size:18px;color:var(--ink);margin-bottom:10px}
-footer .fbrand img{width:26px;height:26px}
-.reveal{opacity:0;transform:translateY(22px);transition:opacity .6s ease,transform .6s ease}
-.reveal.in{opacity:1;transform:none}
-</style>
+<meta name="description" content="ufast نظام عربي إسلامي مجاني، تثبّته نظامًا أساسيًا على كمبيوترك أو تجرّبه من فلاشة، وتطبيق لجوالك. القرآن والتلاوات، ومواقيت الصلاة والقبلة لمدن العالم، والأذكار والمكتبة. بلا حساب ولا إعلانات ولا تتبع.">
+<meta property="og:title" content="ufast نظام عربي إسلامي"><meta property="og:description" content="لجوالك وكمبيوترك. مجاني، بلا حساب ولا إعلانات ولا تتبع."><meta property="og:image" content="img/desk.webp">
+<meta name="theme-color" content="#141a45"><link rel="icon" href="img/orb.webp">
+<link rel="stylesheet" href="style.css"><script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
+<div class="sky" aria-hidden="true"><i style="background-image:url(img/fajr.svg);opacity:1"></i><i data-src="img/day.svg"></i><i data-src="img/asr.svg"></i><i data-src="img/maghrib.svg"></i><i data-src="img/night.svg"></i><b class="sun"></b></div>
+<canvas id="dust" aria-hidden="true"></canvas>
 
-<header class="nav"><div class="wrap">
-  <a class="brand" href="#"><img src="img/orb.webp" alt="">ufast</a>
-  <nav>
-    <a href="#features">المزايا</a>
-    <a href="#languages">اللغات</a>
-    <a href="#phone">الجوال</a>
-    <a href="#download">التحميل</a>
-  </nav>
-  <a class="btn p sm cta" href="#download">حمّل الآن</a>
-</div></header>
+<header class="bar"><a class="logo" href="#top"><img src="img/orb.webp" alt="" width="34" height="34">ufast</a>
+ <nav aria-label="أقسام الصفحة"><a href="#what">ما فيه</a><a href="#main">النظام الأساسي</a><a href="#langs">اللغات</a><a href="#faq">أسئلة</a></nav>
+ <svg class="day" viewBox="0 0 120 46" aria-hidden="true"><path d="M8 40a52 34 0 0 1 104 0"/><circle id="sunlet" r="5"/></svg>
+ <a class="btn sm" href="#get">حمّله</a></header>
 
+<main id="top">
 <section class="hero">
-  <i class="rays" aria-hidden="true"></i>
-  <div class="wrap">
-    <img class="horb" src="img/orb.webp" alt="شعار ufast">
-    <div class="ver">الإصدار <b>١٠٫١</b> • جديد: ٢٤ لغة ومدن العالم</div>
-    <h1>ufast</h1>
-    <p class="tag">نظام عربي إسلامي، للجوال والكمبيوتر</p>
-    <p class="sub">يفتح على تلاوة القرآن. القرآن كاملًا، مواقيت الصلاة والقبلة لمدينتك، الأذكار، مكتبة المتون، تواصل بمكالمات مشفّرة، ومساعد يفهم كلامك. مجاني، بلا حساب ولا إعلانات ولا تتبّع.</p>
-    <div class="dl-row">
-      <a class="btn p" href="#phone">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.3"/><path d="M11 18.5h2"/></svg>
-        للجوال (أندرويد)
-      </a>
-      <a class="btn s" href="#pc">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
-        للكمبيوتر (فلاشة)
-      </a>
-    </div>
-    <p class="dl-note">يعمل على كمبيوتر عمره أقل من ١٥ سنة تقريبًا، وذاكرة ٤ جيجا فأكثر. لا يلمس قرصك.</p>
-  </div>
-  <div class="wrap"><div class="shot reveal"><img src="img/desk.webp" alt="سطح مكتب ufast" loading="lazy"></div></div>
+ <div class="star" aria-hidden="true"><svg viewBox="-150 -150 300 300"><g class="r1"><path d="M0-142 41.600-100.400H100.400V-41.600L142 0 100.400 41.600V100.400H41.600L0 142-41.600 100.400H-100.400V41.600L-142 0-100.400-41.600V-100.400H-41.600Z"/></g><g class="r2"><path d="M0-118 34.600-83.400H83.400V-34.600L118 0 83.400 34.600V83.400H34.600L0 118-34.600 83.400H-83.400V34.600L-118 0-83.400-34.600V-83.400H-34.600Z"/></g></svg><img src="img/orb.webp" alt="" width="104" height="104"></div>
+ <p class="hi"><span id="hi">السلام عليكم</span></p>
+ <h1>نظامك، بروحٍ<br>تشبهك</h1>
+ <p class="sub">ufast نظام عربي إسلامي يفتح على تلاوة القرآن. اجعله النظام الأساسي لكمبيوترك، أو جرّبه من فلاشة، أو استعمله على جوالك. مجاني، بلا حساب ولا إعلانات ولا تتبع.</p>
+ <div class="go"><a class="btn" href="#pc"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>لكمبيوترك</a><a class="btn ghost" href="#phone"><svg viewBox="0 0 24 24"><rect x="7" y="2.500" width="10" height="19" rx="2.300"/><path d="M11 18.500h2"/></svg>لجوالك</a></div>
+ <div class="stage" id="stage"><img class="desk" src="img/desk.webp" alt="سطح مكتب ufast وقت المغرب: مواقيت الصلاة وآية اليوم والتطبيقات" width="1800" height="1012"><img class="phone" src="img/ph-ar.webp" alt="ufast على الجوال" width="640" height="1385" loading="lazy"></div>
 </section>
 
-<div class="strip"><div class="wrap">
-  <span><i class="dot"></i><b>مجاني</b> بالكامل</span>
-  <span><i class="dot"></i>بلا حساب ولا تتبّع</span>
-  <span><i class="dot"></i>يعمل <b>دون إنترنت</b></span>
-  <span><i class="dot"></i><b>٢٤</b> لغة</span>
-  <span><i class="dot"></i>تحديثات موقّعة</span>
-  <span><i class="dot"></i>مفتوح المصدر</span>
-</div></div>
+<section class="wrap" id="what">
+ <h2 data-in>يومك كله فيه</h2><p class="lead" data-in>انزل في الصفحة، وتنزل الشمس معك من الفجر إلى الليل. هكذا يتغير سطح مكتبك مع كل صلاة.</p>
+ <div class="bento">
+  <article class="card w2" data-in><div class="mini arc" aria-hidden="true"><svg viewBox="0 0 330 150"><path class="a0" d="M19 132A146 114 0 0 1 311 132"/><path class="a1" pathLength="100" d="M19 132A146 114 0 0 1 311 132"/><g id="dots"></g><g class="run"><circle class="hal" r="16"/><circle r="8"/></g></svg><span><b id="pn">الفجر</b></span></div><h3>مواقيت الصلاة والقبلة</h3><p>لأكثر من ١٣٠ ألف مدينة وبلدة، بطريقة الحساب المعتادة في بلدك. وعند دخول الوقت تسكت الأصوات وتتحول الشاشة إلى الحرم.</p></article>
+  <article class="card" data-in><div class="mini waves" aria-hidden="true"></div><h3>القرآن والتلاوات</h3><p>المصحف كاملًا بالرسم العثماني، وبحث وعلامات وختمة، وتلاوات بأصوات ثمانية قرّاء.</p></article>
+  <article class="card" data-in><div class="mini qib" aria-hidden="true"><svg viewBox="-60 -60 120 120"><circle r="52"/><path class="tk" d="M0-52v8M52 0h-8M0 52v-8M-52 0h8"/><g class="nd"><path d="M0-38 10 8 0 2-10 8Z"/></g></svg></div><h3>القبلة</h3><p>بوصلة الجوال، أو بالاستدلال بالشمس من مكانك.</p></article>
+  <article class="card" data-in><div class="mini chat" aria-hidden="true"><i>السلام عليكم</i><i>وعليكم السلام</i><i class="dots"><b></b><b></b><b></b></i></div><h3>تواصل</h3><p>رسائل ومكالمات مشفّرة، بلا حساب ولا رقم جوال. تكلّم من عنده أندرويد أو كمبيوتر ولو لم يكن عنده ufast.</p></article>
+  <article class="card" data-in><div class="mini lib" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><h3>الأذكار والمكتبة</h3><p>أذكار بمصادرها، وأسماء الله الحسنى، والتقويم الهجري، ومتون في النحو والعقيدة والحديث والفقه.</p></article>
+  <article class="card w2" data-in><div class="mini say" aria-hidden="true"><span id="say"></span><u></u></div><h3>ميرو، مساعد يفهم العربية</h3><p>اطلب بكلامك العادي، فيفتح ويشغّل ويذكّرك. وتقدر تنزّل له عقلًا يكتب ويلخّص على جهازك، فلا يخرج كلامك منه.</p></article>
+  <article class="card" data-in><div class="mini lock" aria-hidden="true"><svg viewBox="0 0 60 64"><path class="sh" d="M18 28V18a12 12 0 0 1 24 0v10"/><rect x="10" y="28" width="40" height="30" rx="8"/><circle cx="30" cy="42" r="4"/></svg></div><h3>ملفاتك لك وحدك</h3><p>تشفير بكلمة سر، ونسخ احتياطي تلقائي، وصفحة تقول لك ما يخرج من جهازك وإلى أين.</p></article>
+ </div>
+ <div class="pair"><figure data-in><img src="img/quran.webp" alt="تطبيق القرآن: سورة الفاتحة بالرسم العثماني" loading="lazy" width="1800" height="1012"></figure><figure data-in><img src="img/salah.webp" alt="تطبيق الصلاة: قوس اليوم ومواقيت مكة" loading="lazy" width="1800" height="1012"></figure></div>
+</section>
 
-<section class="sec" id="features"><div class="wrap">
-  <h2 class="reveal">كل ما تحتاجه، في مكان واحد</h2>
-  <p class="lead reveal">نظام كامل بُني بالعربية من أساسه، لا مجرد واجهة فوق نظام آخر.</p>
-  <div class="grid">
-    <div class="feat reveal"><div class="ic" style="background:#17703f33"><svg stroke="#2ff5b0" viewBox="0 0 24 24"><path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v15H7.5A2.5 2.5 0 0 0 5 20.5zM19 18v3H7.5A2.5 2.5 0 0 1 5 18.5"/></svg></div><h3>القرآن والتلاوات</h3><p>المصحف كاملًا بالرسم العثماني، بحثٌ في الآيات، علامات وختمة، وتلاوات بأصوات عدّة قرّاء. وتسميعٌ يصحّح حفظك على جهازك دون إنترنت.</p></div>
-    <div class="feat reveal"><div class="ic" style="background:#c4562a33"><svg stroke="#ffb64d" viewBox="0 0 24 24"><path d="M12 21c4-4.5 6.5-7.5 6.5-11a6.5 6.5 0 0 0-13 0c0 3.5 2.5 6.5 6.5 11z"/><circle cx="12" cy="10" r="2.2"/></svg></div><h3>الصلاة والقبلة</h3><p>مواقيت الصلاة والقبلة لكل مدن العالم، تُحسب بطريقة بلدك ومذهبه. تنبيه للصلاة، ووضع صلاة تتحوّل فيه الشاشة إلى الحرم.</p></div>
-    <div class="feat reveal"><div class="ic" style="background:#2c6fc433"><svg stroke="#4f9bff" viewBox="0 0 24 24"><path d="M4 4h11a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2zM17 20V7a2 2 0 0 1 2-2h1v15"/></svg></div><h3>المكتبة والأذكار</h3><p>أذكار اليوم بمصادرها، أسماء الله الحسنى، التقويم الهجري، وحاسبة الزكاة. ومكتبة متون في النحو والعقيدة والحديث والفقه مع شروحها.</p></div>
-    <div class="feat reveal"><div class="ic" style="background:#0b7a7833"><svg stroke="#2ff5b0" viewBox="0 0 24 24"><path d="M5 5h14v10H8l-3 3zM8.5 10h7M8.5 7.5h7"/></svg></div><h3>تواصل</h3><p>رسائل وصور ومكالمات ومجموعات، مع أي شخص، ولو ما عنده ufast. بلا حساب ولا رقم جوال، وكل رسالة مقفلة لا يقرؤها إلا صاحبها.</p></div>
-    <div class="feat reveal"><div class="ic" style="background:#7a4fd033"><svg stroke="#9a7bff" viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 0 0 16c1.5 0 1.5-1.5.8-2.3-.8-1 0-2.2 1.2-2.2H16a4 4 0 0 0 4-4C20 7 16.5 4 12 4z"/><path d="M8 11h.01M12 8h.01M16 11h.01"/></svg></div><h3>ميرو، مساعدك</h3><p>اطلب بكلامك العادي: «افتح القرآن، كم باقي على العصر، لخّص لي هذا». يعمل كاملًا على جهازك دون إنترنت، فلا يخرج منه كلامك.</p></div>
-    <div class="feat reveal"><div class="ic" style="background:#b5790f33"><svg stroke="#ffb64d" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div><h3>التلفاز والراديو</h3><p>قنوات القرآن والسنة وإذاعات القرّاء، وتقدر تضيف قنواتك بملف أو رابط. مع المرسم والمونتاج واستوديو الصوت وبرامج الكمبيوتر.</p></div>
-    <div class="feat reveal"><div class="ic" style="background:#2c55c433"><svg stroke="#4f9bff" viewBox="0 0 24 24"><path d="M12 3.5l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9v-5z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg></div><h3>الأمان والخصوصية</h3><p>تشفير ملفات الفلاشة بكلمة سر، نسخ احتياطي تلقائي، ومركز أمان كامل. صفحة تشرح ما يخرج من جهازك وإلى أين، بصراحة.</p></div>
-    <div class="feat reveal"><div class="ic" style="background:#ad274433"><svg stroke="#ff5b86" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 15c1 1.2 2.2 1.8 3.5 1.8s2.5-.6 3.5-1.8M9 9.5h.01M15 9.5h.01"/></svg></div><h3>إيموجي وملصقات</h3><p>إيموجي وملصقات بستايل ufast الخاص، في كل النظام، ويعملان دون إنترنت. اصنع ملصقك من صورتك.</p></div>
-    <div class="feat reveal"><div class="ic" style="background:#4a517033"><svg stroke="#9fb4cc" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M5.5 6.5l13 11M18.5 6.5l-13 11" opacity=".55"/><circle cx="12" cy="12" r="9"/></svg></div><h3>بأربع وعشرين لغة</h3><p>اختر لغتك في أول خطوة من الإعداد. العربية والإنجليزية والإندونيسية والأردية والتركية والفرنسية وغيرها، والقرآن يبقى بالعربية.</p></div>
-  </div>
-</div></section>
+<section class="wrap" id="main">
+ <div class="big"><div class="tx"><h2 data-in>اجعله النظام الأساسي لكمبيوترك</h2><p class="lead" data-in>لا تحتاج أن تبقى الفلاشة معك. تستعملها مرة واحدة للتثبيت، ثم يقلع جهازك على ufast من قرصه مباشرة.</p>
+  <ol class="steps"><li data-in><b>جهّز فلاشة</b><span>اكتب عليها صورة ufast، ثم أقلع منها. تجرّب النظام كاملًا، وقرصك كما هو.</span></li><li data-in><b>أعجبك؟ اضغط «تثبيت ufast»</b><span>تجده على سطح المكتب. اختر القرص ووافق.</span></li><li data-in><b>انزع الفلاشة</b><span>صار ufast نظامك، بملفاتك وإعداداتك، ويستقبل التحديثات.</span></li></ol>
+  <p class="warn" data-in><b>انتبه:</b> التثبيت يمسح القرص الذي تختاره كاملًا، ومنه ويندوز إن كان عليه. خذ نسخة من ملفاتك، وجرّب من الفلاشة أولًا.</p></div>
+  <div class="inst" data-in aria-hidden="true"><svg viewBox="0 0 330 150"><path class="a0" d="M19 132A146 114 0 0 1 311 132"/><path class="a1" pathLength="100" d="M19 132A146 114 0 0 1 311 132"/><g class="s"><circle class="hal" r="17"/><circle r="8"/></g></svg><b id="pct">٠٪</b><p id="stp">تجهيز القرص</p></div></div>
+</section>
 
-<section class="sec" id="languages" style="background:#ffffff05;border-block:1px solid #ffffff0d"><div class="wrap">
-  <div class="show">
-    <div class="reveal">
-      <h2>بلغة أهلك، أينما كانوا</h2>
-      <p class="lead">النظام كاملًا بأربع وعشرين لغة. تختارها في أول خطوة، وتغيّرها متى شئت. أسماء الصلوات والأذكار والقرآن تبقى بالعربية.</p>
-      <div class="langs">
-        <span>العربية</span><span>English</span><span>Bahasa Indonesia</span><span>اردو</span><span>বাংলা</span><span>Türkçe</span><span>Français</span><span>فارسی</span><span>हिन्दी</span><span>Bahasa Melayu</span><span>Kiswahili</span><span>Hausa</span><span>Soomaali</span><span>پښتو</span><span>Oʻzbekcha</span><span>Қазақша</span><span>Русский</span><span>Español</span><span>Deutsch</span><span>中文</span><span>தமிழ்</span><span>+ غيرها</span>
-      </div>
-    </div>
-    <div class="media reveal"><img src="img/desk-fr.webp" alt="ufast بالفرنسية" loading="lazy"></div>
-  </div>
-</div></section>
+<section id="langs">
+ <div class="wrap"><h2 data-in>بلغة أهلك أينما كانوا</h2><p class="lead" data-in>٢٥ لغة تختارها في أول خطوة. القرآن والأذكار تبقى بالعربية. الترجمة آلية وقد تخطئ، وما لم يُترجم يظهر بالإنجليزية.</p></div>
+ <div class="mq" aria-hidden="true"><div></div><div></div></div>
+ <div class="fan"><img src="img/ph-id.webp" alt="ufast بالإندونيسية" loading="lazy" width="640" height="1385"><img src="img/ph-tr.webp" alt="ufast بالتركية" loading="lazy" width="640" height="1385"><img src="img/ph-ur.webp" alt="مواقيت الصلاة بالأردية" loading="lazy" width="640" height="1385"></div>
+</section>
 
-<section class="sec" id="phone"><div class="wrap">
-  <div class="show rev">
-    <div class="media reveal"><div class="phones"><img src="img/ph-home.webp" alt="ufast على الجوال" loading="lazy"><img src="img/ur-ph-salah.webp" alt="مواقيت الصلاة" loading="lazy"></div></div>
-    <div class="reveal">
-      <h2>جوالك، بروح جديدة</h2>
-      <p class="lead">اجعل ufast الشاشة الرئيسية لجوالك، وتطبيقاتك تبقى كما هي. أو استعمله تطبيقًا عاديًا.</p>
-      <ul>
-        <li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg><div>يفتح مع تشغيل الجهاز<small>وزر الرئيسية يعيدك إليه</small></div></li>
-        <li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg><div>تطبيقاتك المعتادة تعمل<small>تجدها كلها في «تطبيقات الجوال»</small></div></li>
-        <li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg><div>مكالمات ورسائل مشفّرة<small>بلا حساب ولا رقم</small></div></li>
-      </ul>
-      <div style="margin-top:26px"><a class="btn p" href="#download">حمّل تطبيق الجوال</a></div>
-    </div>
-  </div>
-</div></section>
+<section class="wrap" id="get">
+ <h2 data-in>خذه، هو لك</h2><p class="lead" data-in>الإصدار <span data-ver>١٠٫٢</span>، مجاني.</p>
+ <div class="two">
+  <article class="card dl" id="pc" data-in><h3>الكمبيوتر</h3><p>للتثبيت نظامًا أساسيًا، أو للتشغيل من فلاشة. معالج ٦٤ بت من إنتل أو AMD، وذاكرة ٤ جيجا، وفلاشة ٨ جيجا فأكثر.</p>
+   <button class="btn" id="dl" type="button" disabled>تُجهَّز الصورة</button><div class="prog" id="prog" hidden><i></i><span></span></div>
+   <ol><li>اكتب الملف على الفلاشة ببرنامج Rufus بوضع ISO. الفلاشة تُمسح.</li><li>أعد تشغيل الجهاز، واضغط زر قائمة الإقلاع (F12 غالبًا)، واختر الفلاشة.</li><li>جرّبه، ثم ثبّته من أيقونة «تثبيت ufast».</li></ol>
+   <details id="man"><summary>تحميل يدوي، وبصمة الملف</summary><p>نزّل الأجزاء كلها في مجلد واحد، ثم اجمعها:</p><code>copy /b ufast.iso.part* ufast.iso</code><code>cat ufast.iso.part* &gt; ufast.iso</code><div id="parts"></div><p>SHA-256 للملف المجموع:</p><code id="sha"></code></details></article>
+  <article class="card dl" id="phone" data-in><h3>الجوال</h3><p>أندرويد ٨ فأحدث. تطبيق عادي، أو شاشتك الرئيسية، وتطبيقاتك تبقى كما هي.</p>
+   <a class="btn" id="apk" href="#phone">حمّل التطبيق</a>
+   <ol><li>افتح الملف بعد تنزيله.</li><li>اسمح بالتثبيت من هذا المصدر إن سألك الجوال.</li><li>اختر لغتك ومدينتك.</li></ol>
+   <details><summary>بصمة الملف</summary><p>SHA-256:</p><code id="asha"></code></details></article>
+ </div>
+ <p class="have" data-in>عندك ufast على فلاشة؟ حدّثه من الإعدادات، ثم التحديثات.</p>
+</section>
 
-<section class="sec" id="download"><div class="wrap">
-  <h2 class="reveal">حمّل ufast</h2>
-  <p class="lead reveal">مجاني. اختر جهازك.</p>
-  <div class="dcards">
-
-    <div class="dcard reveal">
-      <div class="top"><div class="ic" style="background:linear-gradient(135deg,#2ff5b0,#12a5f0)"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.3"/><path d="M11 18.5h2"/></svg></div><h3>الجوال</h3></div>
-      <div class="meta">أندرويد ٨ فأحدث • ‏٣٦ م.ب • ملف APK</div>
-      <a class="btn p" href="ufast-10.1.apk" download>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14"/></svg>
-        تحميل ufast-10.1.apk
-      </a>
-      <ol>
-        <li>افتح الملف بعد تحميله.</li>
-        <li>لو سألك الجوال، اسمح بالتثبيت من هذا المصدر.</li>
-        <li>افتح ufast، واختر لغتك ومدينتك.</li>
-      </ol>
-      <div class="hash">البصمة (SHA-256) للتطبيق في صفحة الإصدارات على GitHub.</div>
-    </div>
-
-    <div class="dcard reveal" id="pc">
-      <div class="top"><div class="ic" style="background:linear-gradient(135deg,#ffb64d,#ff7a3d)"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div><h3>الكمبيوتر</h3></div>
-      <div class="meta">فلاشة ٨ جيجا فأكثر • ‏١٫٩ جيجا • صورة ISO</div>
-      <a class="btn p" href="#parts" onclick="document.getElementById('pcparts').open=true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14"/></svg>
-        تحميل صورة الكمبيوتر
-      </a>
-      <ol>
-        <li>نزّل الأجزاء العشرين واجمعها في ملف واحد (الأمر بالأسفل).</li>
-        <li>اكتبها على الفلاشة ببرنامج Rufus (اختر وضع ISO) أو Etcher.</li>
-        <li>أقلع من الفلاشة من قائمة الإقلاع (F12 غالبًا).</li>
-      </ol>
-      <details id="pcparts"><summary>أجزاء الصورة (٢٠ جزءًا) وأمر الدمج</summary>
-        <div style="margin-top:12px;color:var(--mut);font-size:13.5px">بعد التنزيل، في مجلد الأجزاء:</div>
-        <div style="margin-top:8px"><code>ويندوز:  copy /b ufast-10.1.iso.part* ufast-10.1.iso</code></div>
-        <div style="margin-top:6px"><code>ماك/لينكس:  cat ufast-10.1.iso.part* &gt; ufast-10.1.iso</code></div>
-        <div class="parts" id="partlist"></div>
-      </details>
-      <div class="hash">بصمة الصورة المجمّعة (SHA-256):<code>4b0db43e9e3c4afd8cb95fa2f160291719616097fda39d93fafea81e96080794</code></div>
-    </div>
-
-  </div>
-  <p class="update-note reveal">عندك ufast من قبل؟ <b>لا تحتاج تحميل شيء.</b> افتح الإعدادات ← التحديثات، ويحدّث نفسه إلى ١٠٫١.</p>
-</div></section>
-
-<footer><div class="wrap">
-  <div class="fbrand"><img src="img/orb.webp" alt="">ufast</div>
-  <div class="warn">ufast مجاني ويُقدَّم كما هو دون أي ضمان. احتفظ بنسخة من ملفاتك المهمة، وتأكد من مواقيت الصلاة والقبلة في مدينتك مع مسجدك، فالحساب والبوصلة قد يخطئان.</div>
-  <p>مبني على برمجيات حرّة مفتوحة المصدر. القرآن برواية حفص من مشروع تنزيل، والتلاوات والخطوط والمكتبة لأصحابها، وكل مصدر وترخيصه مذكور داخل النظام.</p>
-  <p style="margin-top:14px"><a href="https://github.com/meloodguy-lab/ufast-updates">المصدر والتحديثات على GitHub</a></p>
-</div></footer>
-
-<script>
-// list the ISO parts, from GitHub raw
-(function(){
-  var base='https://raw.githubusercontent.com/meloodguy-lab/ufast-updates/main/dl/ufast-10.1.iso.part';
-  var box=document.getElementById('partlist'),h='';
-  for(var i=0;i<20;i++){var n=('0'+i).slice(-2);h+='<a href="'+base+n+'" download>part'+n+'</a>';}
-  box.innerHTML=h;
-})();
-// reveal on scroll
-var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}})},{threshold:.12});
-document.querySelectorAll('.reveal').forEach(function(el){io.observe(el);});
-</script>
-</body>
-</html>
+<section class="wrap" id="faq"><h2 data-in>قبل أن تبدأ</h2>
+ <details class="q" data-in><summary>هل يمسح ويندوز؟</summary><p>التشغيل من الفلاشة لا يلمس قرص جهازك. أما «تثبيت ufast» فيمسح القرص الذي تختاره كاملًا، ولا يثبّت بجانب ويندوز.</p></details>
+ <details class="q" data-in><summary>على ماذا بُني؟</summary><p>على الكمبيوتر، مبني على Ubuntu، وواجهته وتطبيقاته من ufast. وعلى الجوال تطبيق أندرويد يصلح شاشة رئيسية. وفيه برمجيات حرة كثيرة، تجد مصادرها وتراخيصها في الإعدادات، عن ufast.</p></details>
+ <details class="q" data-in><summary>هل يعمل دون إنترنت؟</summary><p>المصحف والمواقيت والأذكار والمكتبة والملفات والملاحظات تعمل دونه. التلاوات على الجوال والمتجر والتصفح والتواصل والتلفاز تحتاجه.</p></details>
+ <details class="q" data-in><summary>هل يعمل على آيفون أو ماك؟</summary><p>لا يوجد تطبيق للآيفون. ولم نجرّبه على أجهزة ماك، ولا يعمل على ماك بمعالجات أبل (M1 وما بعده).</p></details>
+ <details class="q" data-in><summary>هل هو مجرّب على جهازي؟</summary><p>اختُبر هذا الإصدار على أجهزة وهمية متنوعة، والأجهزة الحقيقية أكثر تنوعًا منها. لذلك جرّبه من الفلاشة أولًا: الصوت والواي فاي والشاشة، ثم قرّر.</p></details>
+</section>
+</main>
+<footer><img src="img/orb.webp" alt="" width="40" height="40" loading="lazy"><p>ufast مجاني، ويُقدَّم كما هو دون ضمان. تأكد من مواقيت الصلاة والقبلة في مدينتك مع مسجدك، فالحساب والبوصلة قد يخطئان.</p><p>نص القرآن من مشروع تنزيل tanzil.net، وأسماء المدن من GeoNames (رخصة CC BY 4.0).</p></footer>
+<script src="app.js"></script>
+</body></html>
