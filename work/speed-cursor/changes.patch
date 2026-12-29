@@ -1,0 +1,72 @@
+--- a/opt/ufast/pc.py
++++ b/opt/ufast/pc.py
+@@ -429,13 +429,21 @@
+     @classmethod
+     def launch(c, i, n, cmd, step=0, env=None):
+         def work():
+-            seen = {w[0] for w in wm.wins}; f = open(DATA / 'last-run.log', 'w+b')
+-            try: p = subprocess.Popen(cmd, start_new_session=True, stdin=subprocess.DEVNULL, stdout=f, stderr=f, env={**os.environ, **(Gpu.env(i) if step == 0 else {}), **(env or {})})
+-            except OSError as e: return tell('PC.failed', i, n, str(e), '')
++            # What the program says goes through a pipe into memory: only its last words are kept, for the reason of a failure.
++            # It was a file on the stick before, written for as long as the program ran, and a chatty program kept the stick busy.
++            seen = {w[0] for w in wm.wins}; r, wo = os.pipe(); tail = bytearray()
++            def drain():
++                with open(r, 'rb', 0) as g:
++                    while b := g.read(65536):
++                        tail.extend(b)
++                        if len(tail) > 12000: del tail[:-6000]
++            try: p = subprocess.Popen(cmd, start_new_session=True, stdin=subprocess.DEVNULL, stdout=wo, stderr=wo, env={**os.environ, **(Gpu.env(i) if step == 0 else {}), **(env or {})})
++            except OSError as e: os.close(r); os.close(wo); return tell('PC.failed', i, n, str(e), '')
++            os.close(wo); d = threading.Thread(target=drain, daemon=True); d.start()
+             try: rc = p.wait(60)
+             except subprocess.TimeoutExpired: return None if any(w[0] not in seen for w in wm.wins) else tell('PC.slow', i, n)
+             if rc == 0 or any(w[0] not in seen for w in wm.wins): return tell('PC.opened')
+-            f.seek(0); t = f.read()[-6000:].decode('utf-8', 'replace'); print('run', i, rc, t[-900:], file=sys.stderr); flat = cmd[0] == 'flatpak'
++            d.join(2); t = bytes(tail)[-6000:].decode('utf-8', 'replace'); print('run', i, rc, t[-900:], file=sys.stderr); flat = cmd[0] == 'flatpak'
+             if step == 0 and flat and re.search('not installed|runtime/|No such ref|missing|deploy', t, re.I):
+                 tell('PC.mend', n); run('flatpak', 'repair', '--user', t=600); run('flatpak', 'update', '--user', '-y', i if not WEBS.get(i) else CHROME, t=900); return c.launch(i, n, cmd, 1, env)
+             if step < 2 and re.search(r'GLX|EGL|vulkan|libGL|GPU|gpu process|dri|glx|OpenGL', t): tell('PC.mend', n); return c.launch(i, n, cmd, 2, {**(env or {}), 'LIBGL_ALWAYS_SOFTWARE': '1', 'GSK_RENDERER': 'cairo', 'QT_QUICK_BACKEND': 'software'})
+@@ -2102,6 +2110,8 @@
+ if __name__ == '__main__':
+     signal.signal(signal.SIGINT, signal.SIG_DFL); os.environ.setdefault('QTWEBENGINE_CHROMIUM_FLAGS', '--autoplay-policy=no-user-gesture-required')
+     if LITE: os.environ['QTWEBENGINE_CHROMIUM_FLAGS'] += ' --disable-gpu'; os.environ['QT_QUICK_BACKEND'] = 'software'
++    else: os.environ['QTWEBENGINE_CHROMIUM_FLAGS'] += ' --enable-gpu-rasterization'   # smoother scrolling; cards on the engine's own list of bad ones still draw by the processor
++    QLoggingCategory.setFilterRules('js=false')   # every page's console notes went into the log on the stick
+     ThreadingHTTPServer.daemon_threads = True; ThreadingHTTPServer.handle_error = lambda *a: None; srv = ThreadingHTTPServer(('127.0.0.1', PORT), Web); threading.Thread(target=srv.serve_forever, daemon=True).start()
+     app.setQuitOnLastWindowClosed(False); app.setApplicationName('ufast'); QLocale.setDefault(LOCALE); app.setLayoutDirection(Qt.LayoutDirection.RightToLeft); app.setStyle('Fusion'); QApplication.setAttribute(Qt.ApplicationAttribute.AA_DontUseNativeDialogs)
+     for n in ('qtbase', 'qt'): tr = QTranslator(app); tr.load(f'{n}_ar', QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)) and app.installTranslator(tr)
+@@ -2114,7 +2124,9 @@
+         if load('sweep.json', 0): [shutil.rmtree(HOME / '.cache/ufast' / d, ignore_errors=True) for d in ('desk', 'web')]; store('sweep.json', 0)
+     except OSError: pass
+     def prof(n):
+-        p = QWebEngineProfile(n, app); p.setHttpCacheType(QWebEngineProfile.HttpCacheType.MemoryHttpCache if n == 'desk' else QWebEngineProfile.HttpCacheType.DiskHttpCache); p.setHttpCacheMaximumSize((48 if n == 'desk' else 160) << 20); p.setPersistentStoragePath(str(DATA / n)); p.setCachePath(str(HOME / '.cache/ufast' / n)); p.setHttpAcceptLanguage('ar,en;q=0.7'); s = p.settings(); A = QWebEngineSettings.WebAttribute
++        # From a stick, the pages' stored copies stay in memory: written to the stick they kept it busy while browsing, and everything else waited.
++        mem = n == 'desk' or LIVE; big = os.sysconf('SC_PHYS_PAGES') * os.sysconf('SC_PAGE_SIZE') > 6 << 30
++        p = QWebEngineProfile(n, app); p.setHttpCacheType(QWebEngineProfile.HttpCacheType.MemoryHttpCache if mem else QWebEngineProfile.HttpCacheType.DiskHttpCache); p.setHttpCacheMaximumSize((48 if n == 'desk' else (128 if big else 64) if LIVE else 160) << 20); p.setPersistentStoragePath(str(DATA / n)); p.setCachePath(str(HOME / '.cache/ufast' / n)); p.setHttpAcceptLanguage('ar,en;q=0.7'); s = p.settings(); A = QWebEngineSettings.WebAttribute
+         for a in (A.FullScreenSupportEnabled, A.PdfViewerEnabled, A.ScreenCaptureEnabled, A.PluginsEnabled): s.setAttribute(a, True)
+         s.setAttribute(A.ErrorPageEnabled, False); Look.pages.append(s)
+         s.setFontFamily(QWebEngineSettings.FontFamily.StandardFont, 'Noto Sans Arabic'); return p
+--- a/usr/lib/ufast/session
++++ b/usr/lib/ufast/session
+@@ -3,6 +3,8 @@
+ # The login hands this session one special power (waking the machine by alarm). The sandbox of the store's programs refuses to start with
+ # any such power in hand, and then not one of them opens. So the session puts it down before anything else begins.
+ [ -n "${UFAST_PLAIN:-}" ] || exec env UFAST_PLAIN=1 setpriv --inh-caps=-all --ambient-caps=-all "$0" "$@"
++# ufast's own mouse pointer (/usr/share/icons/ufast), for the desktop and for every program started from it.
++export XCURSOR_THEME=ufast
+ export LANG=ar_SA.UTF-8 XDG_CURRENT_DESKTOP=ufast QT_QPA_PLATFORM=xcb QT_QPA_PLATFORMTHEME=gtk3 XDG_DATA_DIRS=$HOME/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share
+ /usr/lib/ufast/splash || xsetroot -solid '#06171d'
+ xsetroot -cursor_name left_ptr; xset s off -dpms
+@@ -10,9 +12,11 @@
+ # Sealed files are opened first. The home folder is then another one, so it is entered anew.
+ if [ -e /run/ufast/data/vault.json ]; then kill "$(cat "$XDG_RUNTIME_DIR/ufast-splash" 2>/dev/null)" 2>/dev/null || true; rm -f "$XDG_RUNTIME_DIR/ufast-splash"; /usr/bin/python3 /opt/ufast/unlock.py 2>>"$XDG_RUNTIME_DIR/unlock.log" || exit 1; cd / && cd "$HOME"; mkdir -p "$HOME/.cache"; /usr/lib/ufast/splash || true; fi
+ /usr/bin/python3 /opt/ufast/keep.py place 2>>"$HOME/.cache/ufast.log"
+-dbus-update-activation-environment --systemd DISPLAY XAUTHORITY LANG XDG_CURRENT_DESKTOP XDG_DATA_DIRS
++dbus-update-activation-environment --systemd DISPLAY XAUTHORITY LANG XDG_CURRENT_DESKTOP XDG_DATA_DIRS XCURSOR_THEME
+ systemctl --user start pipewire pipewire-pulse wireplumber 2>/dev/null &
+ rm -f "$XDG_RUNTIME_DIR/openbox.xml"; /usr/lib/ufast/screen >/dev/null; openbox --config-file "$XDG_RUNTIME_DIR/openbox.xml" &
++# The desktop's log lives on the stick and only grows: past 2 MB, only its last part is kept.
++L="$HOME/.cache/ufast.log"; [ "$(stat -c%s "$L" 2>/dev/null || echo 0)" -lt 2097152 ] || { tail -c 262144 "$L" > "$L.t" && mv -f "$L.t" "$L"; }
+ n=0; again=
+ while [ $n -lt 8 ]; do
+   s=$SECONDS; [ -z "$again" ] || { /usr/lib/ufast/splash; /usr/lib/ufast/screen >/dev/null; }; again=1; /usr/bin/python3 /opt/ufast/pc.py 2>>"$HOME/.cache/ufast.log"
