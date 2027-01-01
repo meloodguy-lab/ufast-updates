@@ -1,9 +1,8 @@
 // ufast's page: the day passes as you scroll, the desktop can be touched, and the computer's image is fetched as one file.
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)],calm=matchMedia('(prefers-reduced-motion:reduce)').matches,small=matchMedia('(max-width:759px)'),ar=x=>String(x).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]).replace('.','٫'),cl=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),pop=()=>{};
 // ---- the sky follows the page: dawn over the sea, mist, dunes, sunset, then the night of the desert
-const K=$$('.sky i'),veil=$('.sky b'),hm=$('.haram img');let p=-1;
-const sky=()=>{const H=innerHeight,M=Math.max(1,document.documentElement.scrollHeight-H),q=cl(scrollY/M),f=q*(K.length-1);if(Math.abs(q-p)>1e-5){p=q;K.forEach((e,i)=>{if(i&&f>i-1.5)e.classList.add('go');const o=i<=f?1:cl((f-i+1)*1.6-.3);e.style.opacity=o;e.style.visibility=!o||i+1<=f?'hidden':'';if(!calm)e.style.transform=`scale(${1.08-.06*cl(f-i+1,0,2)/2})`});veil.style.setProperty('--v',(.66*cl(scrollY/(H*.75))).toFixed(3))}
- const r=hm.parentNode.getBoundingClientRect();if(!calm&&r.bottom>0&&r.top<H)hm.style.transform=`translateY(${(-10.5*cl((H-r.top)/(H+r.height))).toFixed(2)}%)`};
+const K=$$('.sky i'),veil=$('.sky b');let p=-1;
+const sky=()=>{const H=innerHeight,M=Math.max(1,document.documentElement.scrollHeight-H),q=cl(scrollY/M),f=q*(K.length-1);if(Math.abs(q-p)>1e-5){p=q;K.forEach((e,i)=>{if(i&&f>i-1.5)e.classList.add('go');const o=i<=f?1:cl((f-i+1)*1.6-.3);e.style.opacity=o;e.style.visibility=!o||i+1<=f?'hidden':'';if(!calm)e.style.transform=`scale(${1.08-.06*cl(f-i+1,0,2)/2})`});veil.style.setProperty('--v',(.66*cl(scrollY/(H*.75))).toFixed(3))}};
 let due=0;const ask=()=>{if(!due){due=1;requestAnimationFrame(()=>{due=0;sky()})}};addEventListener('scroll',ask,{passive:true});addEventListener('resize',()=>{p=-1;ask()});sky();
 const HI=['السلام عليكم','Assalamualaikum','Selamün aleyküm','السلام علیکم','আসসালামু আলাইকুম','Ассаляму алейкум','As-salamu alaykoum'],hi=$('#hi');let hk=0;if(!calm)setInterval(()=>{if(scrollY>innerHeight)return;hi.classList.add('off');setTimeout(()=>{hi.textContent=HI[hk=(hk+1)%HI.length];hi.classList.remove('off')},420)},3200);
 // ---- the desktop that can be touched: pictures of ufast itself, each window where ufast itself opened it
