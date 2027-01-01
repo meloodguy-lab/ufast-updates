@@ -927,6 +927,19 @@ class Keys:
 # ---- system updates: a tiny squashfs layer dropped on the stick overrides the base, so a fix is a small file, not a whole new disc.
 class Up:
     DIR = '/run/ufast/medium/ufast-updates'
+    # The desktop says that it is well some time after it opened. «watch» waits for this word before it trusts a new version.
+    @staticmethod
+    def well(_=None):
+        try: (Path(os.environ.get('XDG_RUNTIME_DIR') or '/run/user/1000') / 'ufast-well').write_text('1')
+        except OSError as e: print('well', repr(e), file=sys.stderr)
+        return 1
+    # A version that did not work here and was set aside: told once
+    @staticmethod
+    def fell(_=None):
+        for f in (Up.DIR + '/fell', '/var/lib/ufast/fell'):
+            try: return open(f, encoding='utf-8').read().strip()
+            except OSError: pass
+        return ''
     @staticmethod
     def _find():
         roots = [DOWN, HOME, Path('/run/ufast/medium')]
@@ -948,7 +961,7 @@ class Up:
     def info(_=None):
         try: ver = open('/opt/ufast/version').read().strip()
         except OSError: ver = ''
-        inst = sorted(os.listdir(Up.DIR)) if os.path.isdir(Up.DIR) else []
+        inst = sorted(x for x in os.listdir(Up.DIR) if x.endswith('.squashfs')) if os.path.isdir(Up.DIR) else []
         avail = [[k, v] for k, v in Up._find().items() if k not in inst]
         try: keep = any(l.split()[1] == '/run/ufast/data' and l.split()[2] != 'tmpfs' for l in open('/proc/mounts'))
         except OSError: keep = False
@@ -1016,7 +1029,8 @@ class Up:
             return {'ok': False, 'why': 'net'}
         except Exception: return {'ok': False, 'why': 'net'}
         new = str(m.get('version', ''))
-        return {'ok': True, 'cur': cur, 'new': new, 'avail': bool(new) and Up._newer(new, cur),
+        bad = bool(new) and Up.fell().split('|')[0] == new
+        return {'ok': True, 'cur': cur, 'new': new, 'bad': bad and Up._newer(new, cur), 'avail': bool(new) and not bad and Up._newer(new, cur),
                 'notes': str(m.get('notes', ''))[:4000], 'file': os.path.basename(str(m.get('file', ''))), 'sha256': str(m.get('sha256', '')).lower(), 'size': m.get('size', 0)}
     @staticmethod
     def _online(a):
@@ -1335,7 +1349,7 @@ ASK = {'keep': keep.Keep.info, 'keepset': keep.Keep.set, 'keepgo': keep.Keep.go,
        'pkgadd': Pkg.add, 'uinfo': Up.info, 'uinstall': Up.install, 'urm': Up.remove, 'ucheck': Up.check, 'uonline': Up.online,
        'ls': Files.ls, 'open': Files.open, 'trash': Files.trash, 'mkdir': Files.mkdir, 'paste': Files.paste, 'eject': Files.eject, 'lang': Keys.flip,
        'marks': lambda a: ui(lambda: setattr(Browser, 'mine', a)), 'prefs': Prefs.get, 'pref': Prefs.set, 'net': Net.info, 'radio': Net.radio, 'forget': Net.forget, 'drop': Net.drop, 'hidden': Net.hidden, 'spot': Net.spot, 'appsize': Apps.size, 'site': Apps.site, 'code': Apps.code, 'free': lambda _=None: shutil.disk_usage(next(d for d in (HOME / '.local/share/flatpak', HOME) if d.exists())).free, 'dns': Net.dns, 'bt': Blue.state, 'btpower': Blue.power, 'btscan': Blue.scan, 'btseen': Blue.seen, 'btpair': Blue.pair, 'btyes': lambda a: Blue.said.put(a), 'btdo': Blue.do,
-       'snd': Snd.list, 'sndset': Snd.use, 'mic': Snd.mic, 'time': Box.time, 'tz': Box.tz, 'ntp': Box.ntp, 'clock': Box.clock, 'host': Box.host, 'haspw': Box.haspw, 'passwd': Box.passwd, 'space': Box.space, 'slow': Box.slow, 'clean': Box.clean, 'clip': Box.clip, 'tnew': Term.new, 'tin': Term.write, 'tsize': Term.size, 'tend': Term.end,
+       'snd': Snd.list, 'sndset': Snd.use, 'mic': Snd.mic, 'time': Box.time, 'tz': Box.tz, 'ntp': Box.ntp, 'clock': Box.clock, 'host': Box.host, 'haspw': Box.haspw, 'passwd': Box.passwd, 'space': Box.space, 'slow': Box.slow, 'well': Up.well, 'fell': Up.fell, 'clean': Box.clean, 'clip': Box.clip, 'tnew': Term.new, 'tin': Term.write, 'tsize': Term.size, 'tend': Term.end,
        'seen': lambda a: ui(desk.seen), 'layout': lambda a: ui(lambda: desk.layout(a)), 'win': lambda a: (a['do'] == 'show' and ui(desk.raised), wm.put(a['id'], a['z'], a.get('max')) if a['do'] == 'put' else wm.act(a['id'], a['do']))[1]}
 
 SEARCH = {
@@ -2092,7 +2106,7 @@ def control():
     def act(m):
         if m == 'start': return threading.Thread(target=alone, daemon=True).start()
         was[0] = time.time()
-        if m in ('lock', 'desk', 'files', 'term', 'tab', 'tab-', 'rec', 'split', 'miro', 'left', 'right', 'up', 'down', 'emoji'): tell('PC.key', m)
+        if m in ('lock', 'desk', 'files', 'term', 'tab', 'tab-', 'rec', 'split', 'miro', 'clip', 'left', 'right', 'up', 'down', 'emoji'): tell('PC.key', m)
         elif m == 'lang': Keys.flip(); tell('PC.tick'); L = Prefs.v['kb'].split(','); Osd.tell('globe', None, {'us': 'English', 'ara': 'العربية', 'fr': 'Français', 'pk': 'اردو', 'bd': 'বাংলা', 'tr': 'Türkçe', 'ir': 'فارسی', 'in': 'हिन्दी', 'uz': 'Oʻzbekcha', 'kz': 'Қазақша', 'az': 'Azərbaycanca', 'ru': 'Русский', 'al': 'Shqip', 'ba': 'Bosanski', 'es': 'Español', 'de': 'Deutsch', 'pt': 'Português', 'af': 'پښتو'}.get(L[Keys.get() % len(L)], ''))
         elif m in ('vol+', 'vol-', 'mute'):
             run('wpctl', *(['set-mute', '@DEFAULT_AUDIO_SINK@', 'toggle'] if m == 'mute' else ['set-volume', '-l', '1', '@DEFAULT_AUDIO_SINK@', '5%' + m[-1]])); tell('PC.tick'); v = re.search(r'([\d.]+)(.*MUTED)?', run('wpctl', 'get-volume', '@DEFAULT_AUDIO_SINK@').stdout)
@@ -2180,4 +2194,15 @@ if __name__ == '__main__':
                             while f.read(1 << 18): time.sleep(.002)
                     except OSError: pass
     threading.Thread(target=near, daemon=True).start()
+    # What is copied in any program is remembered by «سجل النسخ», unless the program marks it as a password. Asked for from beside the desktop:
+    # a program that does not answer must not hold the desktop up.
+    clip = threading.Event()
+    def clips():
+        last = None
+        while clip.wait():
+            time.sleep(.15); clip.clear(); k = run('xclip', '-o', '-selection', 'clipboard', '-t', 'TARGETS', t=3).stdout
+            if 'passwordManagerHint' in k or not re.search(r'UTF8_STRING|text/plain', k): continue
+            x = run('xclip', '-o', '-selection', 'clipboard', t=3).stdout
+            if x and x != last and len(x) <= 60000: last = x; tell('CLIP.add', x)
+    threading.Thread(target=clips, daemon=True).start(); app.clipboard().dataChanged.connect(clip.set)
     t = QTimer(); t.start(15000); t.timeout.connect(lambda: tell('PC.tick')); sys.exit(app.exec())

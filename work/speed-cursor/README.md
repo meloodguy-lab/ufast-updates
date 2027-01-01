@@ -1,6 +1,6 @@
 # ufast 10.9 → أسرع، ومؤشر ماوس خاص
 
-مبني على آخر نسخة منشورة: 10.9 (`updates/ufast-upd-9.9zg.squashfs`, main عند 43a7255).
+مبني على آخر نسخة منشورة: 11.2 (`updates/ufast-upd-9.9zj.squashfs`, main عند ee0f406). (أول مرة كان على 10.9، ونقلته فوق 11.2 في 1 يناير، والتعديلات دخلت بلا تعارض.)
 الملف **غير موقّع** بعد. ufast لا يقبل تحديثًا إلا بتوقيع صانعه، فيحتاج التوقيع قبل النشر.
 
 ## ما الذي تغيّر
@@ -19,10 +19,10 @@
 
 ## For the maker session
 
-Overlay on top of the 10.9 image. Nothing here was booted: there was no VM with a screen available. `pc.py` compiles, the pipe logic was run on its own, and the cursor theme loads through libXcursor (all names, sizes 24/32/48/64, 12 animated frames for wait/progress).
+Overlay on top of the 11.2 image (moved up from 10.9 on Jan 1; the patch applied cleanly, only line offsets; `session` is the same in 10.9 and 11.2). Nothing here was booted: there was no VM with a screen available. `pc.py` compiles, the pipe logic was run on its own, and the cursor theme loads through libXcursor (all names, sizes 24/32/48/64, 12 animated frames for wait/progress).
 
 1. Put the new version in `overlay/opt/ufast/version` and write the notes in `s/latest`.
-2. `sudo ./build.sh updates/ufast-upd-9.9zg.squashfs ufast-upd-NEXT.squashfs`
+2. `sudo ./build.sh updates/ufast-upd-9.9zj.squashfs ufast-upd-NEXT.squashfs`
 3. Sign as usual (UFASTSIG1 trailer), test in the VM, publish.
 
-If your unpushed work also touched `pc.py` or `session`, re-apply these hunks on top of yours instead of copying the files (see `changes.patch`). The cursor theme is rebuilt with `python3 -I cursor-src/gen.py OUT` (needs rsvg-convert, xcursorgen).
+If your newer work also touched `pc.py` or `session`, re-apply these hunks on top of yours instead of copying the files (see `changes.patch`). The cursor theme is rebuilt with `python3 -I cursor-src/gen.py OUT` (needs rsvg-convert, xcursorgen).

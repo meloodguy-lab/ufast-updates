@@ -26,7 +26,7 @@
              if step == 0 and flat and re.search('not installed|runtime/|No such ref|missing|deploy', t, re.I):
                  tell('PC.mend', n); run('flatpak', 'repair', '--user', t=600); run('flatpak', 'update', '--user', '-y', i if not WEBS.get(i) else CHROME, t=900); return c.launch(i, n, cmd, 1, env)
              if step < 2 and re.search(r'GLX|EGL|vulkan|libGL|GPU|gpu process|dri|glx|OpenGL', t): tell('PC.mend', n); return c.launch(i, n, cmd, 2, {**(env or {}), 'LIBGL_ALWAYS_SOFTWARE': '1', 'GSK_RENDERER': 'cairo', 'QT_QUICK_BACKEND': 'software'})
-@@ -2102,6 +2110,8 @@
+@@ -2116,6 +2124,8 @@
  if __name__ == '__main__':
      signal.signal(signal.SIGINT, signal.SIG_DFL); os.environ.setdefault('QTWEBENGINE_CHROMIUM_FLAGS', '--autoplay-policy=no-user-gesture-required')
      if LITE: os.environ['QTWEBENGINE_CHROMIUM_FLAGS'] += ' --disable-gpu'; os.environ['QT_QUICK_BACKEND'] = 'software'
@@ -35,7 +35,7 @@
      ThreadingHTTPServer.daemon_threads = True; ThreadingHTTPServer.handle_error = lambda *a: None; srv = ThreadingHTTPServer(('127.0.0.1', PORT), Web); threading.Thread(target=srv.serve_forever, daemon=True).start()
      app.setQuitOnLastWindowClosed(False); app.setApplicationName('ufast'); QLocale.setDefault(LOCALE); app.setLayoutDirection(Qt.LayoutDirection.RightToLeft); app.setStyle('Fusion'); QApplication.setAttribute(Qt.ApplicationAttribute.AA_DontUseNativeDialogs)
      for n in ('qtbase', 'qt'): tr = QTranslator(app); tr.load(f'{n}_ar', QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)) and app.installTranslator(tr)
-@@ -2114,7 +2124,9 @@
+@@ -2128,7 +2138,9 @@
          if load('sweep.json', 0): [shutil.rmtree(HOME / '.cache/ufast' / d, ignore_errors=True) for d in ('desk', 'web')]; store('sweep.json', 0)
      except OSError: pass
      def prof(n):

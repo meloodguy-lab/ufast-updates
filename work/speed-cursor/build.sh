@@ -1,5 +1,5 @@
 #!/bin/bash
-# build.sh OLD NEW   makes a new update image: the old one (ufast-upd-9.9zg.squashfs, 10.9) with this folder's overlay on top.
+# build.sh OLD NEW   makes a new update image: the old one (ufast-upd-9.9zj.squashfs, 11.2) with this folder's overlay on top.
 # Run as root, so owners and xattrs stay. The result is NOT signed: ufast lets it in only after the maker signs it.
 # Before signing: put the new version number in overlay/opt/ufast/version (e.g. 10.10) and write the notes in s/latest.
 set -eu
