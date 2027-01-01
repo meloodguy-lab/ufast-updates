@@ -49,3 +49,4 @@ footer{display:grid;justify-items:center;gap:10px;text-align:center;padding:90px
 @media(max-width:860px){.bar nav{display:none}.bento{grid-template-columns:1fr 1fr}.pair,.two{grid-template-columns:1fr}.big{grid-template-columns:1fr;padding:26px 20px}section{padding-top:72px}}
 @media(max-width:560px){body{font-size:16.500px}.sky::after{background:linear-gradient(#050a1c66,#050a1c99)}.bento{grid-template-columns:1fr}.w2{grid-column:auto}.btn{width:100%}.btn.sm{width:auto}.go{width:100%}.stage{width:118%;margin-inline:-9%}.stage .phone{width:27%;left:4%}.star{width:168px;height:168px}.fan img{width:36vw}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}.js [data-in]{opacity:1;transform:none;filter:none}.a1{stroke-dashoffset:0}}
+.mini .ico{width:112px;height:112px;object-fit:contain}
