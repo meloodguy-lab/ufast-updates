@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 # ufast on a computer: the desktop (the same ufast pages), its browser, web apps, and the bridge to the machine.
-import sys, os, json, base64, threading, secrets, subprocess, re, time, shutil, signal, ctypes, html, mimetypes, socket, select, queue
+import sys, os, hashlib, json, base64, threading, secrets, subprocess, re, time, shutil, signal, ctypes, html, mimetypes, socket, select, queue
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import quote, unquote, urlparse, parse_qs
 import sec, kit, film, tv, keep
@@ -40,7 +40,7 @@ for d in (DATA, DOWN, HOME / 'المستندات', HOME / 'الصور'): d.mkdir
 PORT = 8137
 ORIGIN = f'http://127.0.0.1:{PORT}'
 TOKEN = secrets.token_urlsafe(24)
-BAR = 76
+BAR = 90
 WEBS = {w[0]: w for w in json.load(open(HERE / 'webs.json', encoding='utf-8'))}
 SITES = []     # sites the person added as apps: the same shape as WEBS
 FIRST = ['com.whatsapp', 'com.google.android.youtube', 'com.instagram.android', 'com.twitter.android', 'com.snapchat.android', 'com.zhiliaoapp.musically', 'org.telegram.messenger']
@@ -350,7 +350,7 @@ class Apps:
     @classmethod
     def get(c, ref, i):
         if i in c.jobs: return
-        j = c.jobs[i] = c.Job(); ev = lambda **k: None if j.off else tell('STORE.ev', {'t': 'app', 'id': i, **k})
+        j = c.jobs[i] = c.Job(); ev = lambda **k: None if j.off else (setattr(j, 'said', {**getattr(j, 'said', {}), **k}), tell('STORE.ev', {'t': 'app', 'id': i, **k}))
         ev(s='down', p=0, m='أتصل بالمصدر')
         if not c.remote(): c.jobs.get(i) is j and c.jobs.pop(i); return ev(s='fail', m='لا يوجد اتصال بمصدر البرامج. تحقق من الإنترنت.')
         c.easy()
@@ -862,6 +862,31 @@ class Term:
             except OSError: pass
         return 1
 
+class Tunes:
+    # Sounds and films of the person, for the player. They are only read, and only those found here can be asked for.
+    X = {**dict.fromkeys('.mp3 .m4a .aac .ogg .oga .opus .flac .wav'.split(), 0), **dict.fromkeys('.mp4 .m4v .webm .mkv .mov .3gp'.split(), 1)}; T = {'.mkv': 'video/webm', '.mov': 'video/mp4', '.opus': 'audio/ogg', '.m4a': 'audio/mp4', '.flac': 'audio/flac', '.oga': 'audio/ogg'}; all = {}
+    @classmethod
+    def put(c, f): i = hashlib.sha256(str(f).encode(errors='surrogateescape')).hexdigest()[:16]; c.all[i] = Path(f); return i
+    @classmethod
+    def scan(c, _=None, most=6000, t=6.):
+        end = time.time() + t; use = [m for l in open('/proc/mounts') if (m := l.split()[1].replace('\\040', ' ')).startswith(('/media/', '/run/media/'))]; Q = [(str(HOME), 0)] + [(m, 0) for m in use]; L = []; more = 0
+        while Q:
+            d, n = Q.pop(0)
+            if len(L) >= most or time.time() > end: more = 1; break
+            try: E = list(os.scandir(d))
+            except OSError: continue
+            for e in E:
+                if e.name.startswith(('.', '$')) or e.name in ('snap', 'node_modules', 'System Volume Information', 'ufast-updates'): continue
+                try:
+                    if e.is_dir(follow_symlinks=False): n < 7 and Q.append((e.path, n + 1)); continue
+                    v = c.X.get(os.path.splitext(e.name)[1].lower())
+                    if v is None: continue
+                    z = e.stat()
+                    if z.st_size < 4096: continue
+                except OSError: continue
+                L.append([c.put(e.path), e.name, 'ملفاتي' if d == str(HOME) else os.path.basename(d), z.st_size, int(z.st_mtime * 1000), v])
+        return {'l': L[:most], 'more': more}
+
 class Files:
     KIND = {'image': 'صورة', 'video': 'فيديو', 'audio': 'صوت'}
     @staticmethod
@@ -884,6 +909,7 @@ class Files:
     def open(c, p):
         f = c.safe(p); t = mimetypes.guess_type(f.name)[0] or ''
         if f.is_file() and Pkg.kind(f): tell('PC.pkg', Pkg.info(f)); return 1
+        if f.is_file() and f.suffix.lower() in Tunes.X: v = Tunes.X[f.suffix.lower()]; i = Tunes.put(f); tell('MP.file', i, f.name, 'ملفاتي' if f.parent == HOME else f.parent.name, f.stat().st_size, v); return 1
         if t.split('/')[0] in ('image', 'video', 'audio', 'text') or t in ('application/pdf', 'application/json'): ui(lambda: browser().tab(QUrl.fromLocalFile(str(f)))); return 1
         return 1 if run('xdg-open', str(f)).returncode == 0 else 0
     @classmethod
@@ -1347,8 +1373,8 @@ def paperit(a):
 ASK = {'keep': keep.Keep.info, 'keepset': keep.Keep.set, 'keepgo': keep.Keep.go, 'keepback': keep.Keep.back, 'vault': vault, 'prt': keep.Prt.list, 'prtfind': keep.Prt.find, 'prtadd': keep.Prt.add, 'prtrm': keep.Prt.drop, 'prtmain': keep.Prt.main, 'prtstop': keep.Prt.stop, 'print': paperit,
        'talkkey': talk_key, 'state': Machine.state, 'kit': kit.Kit.info, 'kitget': kit.Kit.fetch, 'kitdrop': kit.Kit.drop, 'kitrest': lambda a: kit.Brain.stop(), 'fopen': film.Media.open, 'fhear': film.Words.go, 'ffix': film.fix, 'fbegin': film.Cut.begin, 'fgo': film.Cut.go, 'fstop': film.stop, 'kitwarm': kit.Brain.warm, 'gpu': Gpu.info, 'gpuget': Gpu.fetch, 'gpudo': Gpu.do, 'hush': Quiet.set, 'earhas': Ear.has, 'earget': Ear.fetch, 'link': lambda a: Phone.get().do(a), 'linkst': lambda _=None: Phone.get().state(), 'vol': Machine.vol, 'bright': Machine.bright, 'wifi': Machine.wifi, 'join': Machine.join, 'screens': Machine.screens, 'size': Machine.size, 'about': Machine.about, 'load': Machine.load, 'power': Machine.power, 'mode': Machine.mode, 'disks': Machine.disks, 'setup': Machine.setup,
        'pkgadd': Pkg.add, 'uinfo': Up.info, 'uinstall': Up.install, 'urm': Up.remove, 'ucheck': Up.check, 'uonline': Up.online,
-       'ls': Files.ls, 'open': Files.open, 'trash': Files.trash, 'mkdir': Files.mkdir, 'paste': Files.paste, 'eject': Files.eject, 'lang': Keys.flip,
-       'marks': lambda a: ui(lambda: setattr(Browser, 'mine', a)), 'prefs': Prefs.get, 'pref': Prefs.set, 'net': Net.info, 'radio': Net.radio, 'forget': Net.forget, 'drop': Net.drop, 'hidden': Net.hidden, 'spot': Net.spot, 'appsize': Apps.size, 'site': Apps.site, 'code': Apps.code, 'free': lambda _=None: shutil.disk_usage(next(d for d in (HOME / '.local/share/flatpak', HOME) if d.exists())).free, 'dns': Net.dns, 'bt': Blue.state, 'btpower': Blue.power, 'btscan': Blue.scan, 'btseen': Blue.seen, 'btpair': Blue.pair, 'btyes': lambda a: Blue.said.put(a), 'btdo': Blue.do,
+       'snds': Tunes.scan, 'ls': Files.ls, 'open': Files.open, 'trash': Files.trash, 'mkdir': Files.mkdir, 'paste': Files.paste, 'eject': Files.eject, 'lang': Keys.flip,
+       'marks': lambda a: ui(lambda: setattr(Browser, 'mine', a)), 'wall': lambda a: ui(lambda: Look.wall(a)), 'prefs': Prefs.get, 'pref': Prefs.set, 'net': Net.info, 'radio': Net.radio, 'forget': Net.forget, 'drop': Net.drop, 'hidden': Net.hidden, 'spot': Net.spot, 'appsize': Apps.size, 'site': Apps.site, 'code': Apps.code, 'free': lambda _=None: shutil.disk_usage(next(d for d in (HOME / '.local/share/flatpak', HOME) if d.exists())).free, 'dns': Net.dns, 'bt': Blue.state, 'btpower': Blue.power, 'btscan': Blue.scan, 'btseen': Blue.seen, 'btpair': Blue.pair, 'btyes': lambda a: Blue.said.put(a), 'btdo': Blue.do,
        'snd': Snd.list, 'sndset': Snd.use, 'mic': Snd.mic, 'time': Box.time, 'tz': Box.tz, 'ntp': Box.ntp, 'clock': Box.clock, 'host': Box.host, 'haspw': Box.haspw, 'passwd': Box.passwd, 'space': Box.space, 'slow': Box.slow, 'well': Up.well, 'fell': Up.fell, 'clean': Box.clean, 'clip': Box.clip, 'tnew': Term.new, 'tin': Term.write, 'tsize': Term.size, 'tend': Term.end,
        'seen': lambda a: ui(desk.seen), 'layout': lambda a: ui(lambda: desk.layout(a)), 'win': lambda a: (a['do'] == 'show' and ui(desk.raised), wm.put(a['id'], a['z'], a.get('max')) if a['do'] == 'put' else wm.act(a['id'], a['do']))[1]}
 
@@ -1360,14 +1386,14 @@ def search(eng, kind, q):
     q = quote(q); d = Look.dark
     if eng == 'google' and kind == 'map': return 'https://www.google.com/maps/search/' + q + '?hl=ar'
     u, k = SEARCH.get(eng, SEARCH['google'])
-    return u.replace('%k', k.get(kind, 'search')).replace('%s', q) if '%k' in u else u.replace('%s', q) + k.get(kind, '') + ({'google': '&cs=1', 'duck': '&kae=d'}.get(eng, '') if d else '')
+    return u.replace('%k', k.get(kind, 'search')).replace('%s', q) if '%k' in u else u.replace('%s', q) + k.get(kind, '') + ('&kae=d' if d and eng == 'duck' else '')
 
 class Bridge:
     def open(s, u): ui(lambda: browser().tab(QUrl(u)))
-    def search(s, e, k, q): ui(lambda: browser().tab(QUrl(search(e, k, q)))); Browser.eng = e
-    def tabs(s): ui(lambda: browser().front())
+    def search(s, e, k, q): ui(lambda: browser().tab(QUrl(search(e, k, q))))
+    def tabs(s): ui(lambda: browser().front() if browser().t.count() else browser().tab())
     def theme(s, dark, acc): ui(lambda: Look.set(dark, acc))
-    def engine(s, e): Browser.eng = e
+    def engine(s, e): e in SEARCH and Browser.keep(eng=e)
     def unmark(s, u): ui(lambda: browser(False) and browser().marked(u, False))
     def clearWeb(s): store('sweep.json', 1); ui(lambda: (web.cookieStore().deleteAllCookies(), web.clearAllVisitedLinks()))
     def playing(s, on, title): pass
@@ -1409,6 +1435,8 @@ class Web(SimpleHTTPRequestHandler):
         if p == '/tv':       # broadcasts for the TV and radio app; no other page may ask
             u = parse_qs(urlparse(s.path).query).get('u', [''])[0]; return tv.relay(s, u) if u and s.headers.get('Sec-Fetch-Site') == 'same-origin' else s.out(b'', code=403)
         if re.fullmatch(r'/audio/[a-z]+/\d{3}\.mp3', p): return s.part(SITE / p[1:])
+        if m := re.fullmatch(r'/snd/([0-9a-f]{16})', p):
+            f = Tunes.all.get(m[1]); return s.part(f, Tunes.T.get(f.suffix.lower()) or mimetypes.guess_type(f.name)[0] or 'audio/mpeg', 3 << 20) if f and f.is_file() and s.headers.get('Sec-Fetch-Site', 'same-origin') == 'same-origin' else s.out(b'', code=404)
         if m := re.fullmatch(r'/film/([0-9a-f]{16})\.(v|jpg|pk)', p):       # only what was opened in the film studio, and only for the desktop itself
             f = film.Media.file(m[1], m[2]); return s.part(f, {'jpg': 'image/jpeg', 'pk': 'application/octet-stream'}.get(m[2]) or mimetypes.guess_type(f.name)[0] or 'video/mp4', 3 << 20) if f and s.headers.get('Sec-Fetch-Site', 'same-origin') == 'same-origin' else s.out(b'', code=404)
         s.own = 1; super().do_GET(); s.own = 0
@@ -1479,7 +1507,7 @@ class Web(SimpleHTTPRequestHandler):
 
 # ---------------------------------------------------------------- windows of other programs, read from the X server
 class Wm(threading.Thread):
-    daemon = True; icons = {}; wins = []
+    daemon = True; icons = {}; wins = []; krs = {}; kc = {}
     def run(s):
         from Xlib import display, X, Xatom; from Xlib.protocol import event
         s.X, s.ev = X, event; s.d = display.Display(); s.r = s.d.screen().root; s.lk = threading.Lock(); was = act0 = None; s.A = s.d.intern_atom
@@ -1496,16 +1524,17 @@ class Wm(threading.Thread):
             if not s.d.pending_events(): select.select([s.d.fileno()], [], [], 2)
             time.sleep(.04)
             with s.lk:
-                while s.d.pending_events(): s.d.next_event()
+                while s.d.pending_events(): e = s.d.next_event(); e.type == s.X.KeyPress and e.detail in s.kc and ui(lambda w=s.kc[e.detail]: Browser.me and Browser.me.does(w))
     def prop(s, w, n):
         try: p = w.get_full_property(s.A(n), 0); return p.value if p else None
         except Exception: return None
     def read(s):
-        L = []; act = s.prop(s.r, '_NET_ACTIVE_WINDOW'); act = act[0] if act is not None and len(act) else 0
+        L = []; now = {}; act = s.prop(s.r, '_NET_ACTIVE_WINDOW'); act = act[0] if act is not None and len(act) else 0
         for i in s.prop(s.r, '_NET_CLIENT_LIST') or []:
             w = s.d.create_resource_object('window', i)
             try: c = w.get_wm_class() or ('', '')
             except Exception: continue
+            if 'ufasttab' in c: now[i] = w; continue
             st = [s.d.get_atom_name(a) for a in s.prop(w, '_NET_WM_STATE') or []]
             if '_NET_WM_STATE_SKIP_TASKBAR' in st: continue
             try:
@@ -1519,7 +1548,61 @@ class Wm(threading.Thread):
             z = desk.devicePixelRatioF(); x, y = -t.x - f[0], -t.y - f[2]; a, b = -int(-x // z), -int(-y // z)
             L.append([str(i), str(n), role, c[1], hid, fs, '_NET_WM_STATE_MAXIMIZED_VERT' in st, [a, b, int((x + g.width + f[0] + f[1]) // z) - a, int((y + g.height + f[2] + f[3]) // z) - b]])
             if str(i) not in s.icons and not role: s.icon(w, str(i))
-        return L, str(act)
+        return L, str(s.kr_read(now, L, act))
+    # What became of Chrome's windows since the last look. While one of them is in front or fills the screen, it is the browser that is.
+    def kr_read(s, now, L, act):
+        from Xlib.error import XError
+        for i, w in now.items():
+            try: n = s.prop(w, '_NET_WM_NAME'); n = re.sub('[‎‏‪-‮⁦-⁩]', '', n.decode('utf-8', 'replace')) if isinstance(n, bytes) else ''; fs = s.A('_NET_WM_STATE_FULLSCREEN') in list(s.prop(w, '_NET_WM_STATE') or [])
+            except Exception: continue
+            old = s.krs.get(i)
+            if old is None or not old[2]: ui(lambda i=i: Kr.seen(i)); s.kr_keys(w)
+            if old is None or old[0] != n: ui(lambda i=i, n=n: Kr.named(i, n))
+            if (old is not None and old[1]) != fs: ui(lambda i=i, fs=fs: Kr.all.get(i) and (setattr(Kr.all[i], 'full', fs), fs or Kr.all[i].place(True)))
+            s.krs[i] = [n, fs, True]
+            for b in L:
+                if fs and b[2] == 'browser': g = s.r.get_geometry(); z = desk.devicePixelRatioF(); b[5] = True; b[7] = [0, 0, int(g.width / z), int(g.height / z)]
+        for i in [i for i in s.krs if i not in now]:
+            s.krs[i][2] = False
+            try: s.d.create_resource_object('window', i).get_attributes(); gone = False
+            except Exception: gone = True
+            if gone or s.krs[i][0] is None: s.krs.pop(i); ui(lambda i=i: Kr.left(i))
+        return next((b[0] for b in L if b[2] == 'browser'), act) if act in now else act
+    def kr_ask(s, w, n, d): s.r.send_event(s.ev.ClientMessage(window=w, client_type=s.A(n), data=(32, d)), event_mask=s.X.SubstructureRedirectMask | s.X.SubstructureNotifyMask)
+    def kr_put(s, i, top, z, r, front):
+        from Xlib.ext import shape
+        x, y, a, b = z; a, b = max(1, a), max(1, b)
+        with s.lk:
+            w = s.d.create_resource_object('window', i); w.set_wm_transient_for(s.d.create_resource_object('window', top)); s.kr_ask(w, '_NET_MOVERESIZE_WINDOW', [1 | 15 << 8 | 2 << 12, x, y, a, b])
+            R = [(0, r, a, b - 2 * r)] if r and b > 2 * r else [(0, 0, a, b)]
+            if r and b > 2 * r:
+                for k in range(r): d = r - int((r * r - (r - k - .5) ** 2) ** .5); R += [(d, k, a - 2 * d, 1), (d, b - 1 - k, a - 2 * d, 1)]
+            w.shape_rectangles(shape.SO.Set, shape.SK.Bounding, 0, 0, 0, R); front and s.kr_ask(w, '_NET_ACTIVE_WINDOW', [2, 0, 0, 0, 0]); s.d.flush()
+    def kr_show(s, i):
+        with s.lk: s.d.create_resource_object('window', i).map(); s.d.flush()
+    def kr_hide(s, i):
+        with s.lk: w = s.d.create_resource_object('window', i); w.delete_property(s.A('WM_TRANSIENT_FOR')); w.unmap(); s.r.send_event(s.ev.UnmapNotify(event=s.r, window=w, from_configure=0), event_mask=s.X.SubstructureRedirectMask | s.X.SubstructureNotifyMask); s.d.flush()
+    def kr_end(s, i):
+        with s.lk:
+            w = s.d.create_resource_object('window', i); w.delete_property(s.A('WM_TRANSIENT_FOR')); w.send_event(s.ev.ClientMessage(window=w, client_type=s.A('WM_PROTOCOLS'), data=(32, [s.A('WM_DELETE_WINDOW'), 0, 0, 0, 0]))); s.d.flush()
+    # Keys for Chrome's window: it is brought to the front first, for keys go to who is in front
+    def kr_key(s, i, k):
+        from Xlib import XK; from Xlib.ext import xtest
+        def go():
+            with s.lk: s.kr_ask(s.d.create_resource_object('window', i), '_NET_ACTIVE_WINDOW', [2, 0, 0, 0, 0]); s.d.flush()
+            time.sleep(.12)
+            with s.lk:
+                C = [s.d.keysym_to_keycode(XK.string_to_keysym(x)) for x in k]
+                for c in C: xtest.fake_input(s.d, s.X.KeyPress, c)
+                for c in C[::-1]: xtest.fake_input(s.d, s.X.KeyRelease, c)
+                s.d.flush()
+        threading.Thread(target=go, daemon=True).start()
+    # The browser's own shortcuts work while Chrome's page has the keyboard
+    def kr_keys(s, w):
+        from Xlib import XK
+        for n in Kr.KEYS:
+            c = s.d.keysym_to_keycode(XK.string_to_keysym(n)); s.kc[c] = Kr.KEYS[n]
+            for m in (0, 2, 16, 18): w.grab_key(c, s.X.ControlMask | m, 1, s.X.GrabModeAsync, s.X.GrabModeAsync)
     def icon(s, w, i):
         p = s.prop(w, '_NET_WM_ICON'); best = None; k = 0
         while p is not None and k + 2 < len(p):
@@ -1554,16 +1637,33 @@ def glyph(d, col='#0e1c22', w=1.8, z=22):
 def rounded(p, z):
     o = QPixmap(z, z); o.fill(Qt.GlobalColor.transparent); q = QPainter(o); q.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.SmoothPixmapTransform); c = QPainterPath(); c.addRoundedRect(QRectF(0, 0, z, z), z * .27, z * .27); q.setClipPath(c); q.drawPixmap(QRect(0, 0, z, z), p); q.end(); return o
 G = dict(back='M9 5l7 7-7 7', next='M15 5l-7 7 7 7', re='M19 12a7 7 0 1 1-2-4.900M17.500 3.500v4h-4', stop='M7 7l10 10M17 7L7 17', home='M4 11.500L12 5l8 6.500M6.500 10v9h11v-9', star='M12 4l2.400 5.100 5.600.700-4.100 3.800 1.100 5.500L12 16.400 7 19.100l1.100-5.500L4 9.800l5.600-.700z', plus='M12 5v14M5 12h14', down='M12 4v11M7.500 11L12 15.500 16.500 11M5 20h14', x='M7 7l10 10M17 7L7 17',
- up='M6 14.500l6-6 6 6', dn='M6 9.500l6 6 6-6', min='M6 17h12', two='M4 5h7v14H4zM13 5h7v14h-7z', max='M7 7h10v10H7z', side='M4 5h16v14H4zM15 5v14', find='M10.500 4.500a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15 15l5 5', out='M6 12h12', lock='M7 11h10v8H7zM9 11V8a3 3 0 0 1 6 0v3', globe='M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM4 12h16M12 4c-5 5-5 11 0 16M12 4c5 5 5 11 0 16', warn='M12 4l9 16H3zM12 10v4M12 17h0', vol='M4 9.500h4L13 5v14l-5-4.500H4zM16.500 9a4.500 4.500 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11', mute='M4 9.500h4L13 5v14l-5-4.500H4zM16.500 9.500l5 5M21.500 9.500l-5 5', sun='M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 3v1.500M12 19.500V21M3 12h1.500M19.500 12H21M5.600 5.600l1.100 1.100M17.300 17.300l1.100 1.100M18.400 5.600l-1.100 1.100M6.700 17.300l-1.100 1.100')
+ up='M6 14.500l6-6 6 6', dn='M6 9.500l6 6 6-6', min='M6 17h12', two='M4 5h7v14H4zM13 5h7v14h-7z', max='M7 7h10v10H7z', side='M4 5h16v14H4zM15 5v14', find='M10.500 4.500a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15 15l5 5', out='M6 12h12', lock='M7 11h10v8H7zM9 11V8a3 3 0 0 1 6 0v3', globe='M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM4 12h16M12 4c-5 5-5 11 0 16M12 4c5 5 5 11 0 16', warn='M12 4l9 16H3zM12 10v4M12 17h0', vol='M4 9.500h4L13 5v14l-5-4.500H4zM16.500 9a4.500 4.500 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11', mute='M4 9.500h4L13 5v14l-5-4.500H4zM16.500 9.500l5 5M21.500 9.500l-5 5', sun='M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 3v1.500M12 19.500V21M3 12h1.500M19.500 12H21M5.600 5.600l1.100 1.100M17.300 17.300l1.100 1.100M18.400 5.600l-1.100 1.100M6.700 17.300l-1.100 1.100', more='M5 7.500h14M5 12h14M5 16.500h9')
 class Look:
-    dark = False; acc = '#0b7a78'; subs = []; pages = []
+    dark = False; acc = '#0b7a78'; subs = []; pages = []; at = {}; raw = mi = None
+    # From the desktop, whenever the wallpaper changes: a tiny picture of it, and its address
+    @classmethod
+    def wall(c, a):
+        i = QImage.fromData(base64.b64decode(str(a.get('i', ''))[-60000:].split(',')[-1])); w = str(a.get('s', ''))
+        if i.isNull(): return
+        c.at = {'tiny': a['i'], 'wall': w[len(ORIGIN):] if w.startswith(ORIGIN + '/') else '', 'lite': LITE}; c.raw = i; c.bake(); b = Browser.me; b and b.v() and b.v().url().toString().startswith(ORIGIN) and b.start(b.v())
+    @classmethod
+    def bake(c):
+        if c.raw is None: return
+        g = QGuiApplication.primaryScreen().geometry(); i = c.raw; T = Qt.TransformationMode.SmoothTransformation; I = Qt.AspectRatioMode.IgnoreAspectRatio
+        for z in (120, 240): i = i.scaled(z, max(2, z * g.height() // g.width()), I, T)
+        i = i.scaled(max(2, g.width() // 4), max(2, g.height() // 4), I, T).convertToFormat(QImage.Format.Format_RGB32); q = QPainter(i); q.fillRect(i.rect(), QColor(12, 19, 31, 202) if c.dark else QColor(243, 247, 251, 214)); q.end(); c.mi = QPixmap.fromImage(i)
+        for w in QApplication.topLevelWidgets(): isinstance(w, Host) and w.glass()
+    @classmethod
+    def brush(c, w):
+        if c.mi is None: return QBrush(QColor(c.pal()['frame']))
+        g = QGuiApplication.primaryScreen().geometry(); o = w.mapToGlobal(QPoint(0, 0)); b = QBrush(c.mi); b.setTransform(QTransform.fromTranslate(g.x() - o.x(), g.y() - o.y()).scale(g.width() / c.mi.width(), g.height() / c.mi.height())); return b
     @classmethod
     def set(c, dark, acc):
         c.dark, c.acc = bool(dark), acc if re.fullmatch(r'#[0-9a-f]{6}', acc or '') else c.acc
-        QGuiApplication.styleHints().setColorScheme(Qt.ColorScheme.Dark if c.dark else Qt.ColorScheme.Light)
+        QGuiApplication.styleHints().setColorScheme(Qt.ColorScheme.Dark if c.dark else Qt.ColorScheme.Light); c.bake()
         for p in c.pages: a = QWebEngineSettings.WebAttribute.ShowScrollBars; p.setAttribute(a, False); p.setAttribute(a, True)     # makes open pages follow at once
         for f in list(c.subs): f()
-        subprocess.Popen(['gsettings', 'set', 'org.gnome.desktop.interface', 'color-scheme', 'prefer-dark' if c.dark else 'default'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.Popen(['gsettings', 'set', 'org.gnome.desktop.interface', 'color-scheme', 'prefer-dark' if c.dark else 'default'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); subprocess.Popen(['gsettings', 'set', 'org.gnome.desktop.interface', 'cursor-theme', 'ufast'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         # Frames of other programs follow the same light or dark look.
         f = Path(os.environ.get('XDG_RUNTIME_DIR', '/tmp')) / 'openbox.xml'
         try:
@@ -1574,7 +1674,7 @@ class Look:
             if a != b: f.write_text(b, encoding='utf-8'); subprocess.Popen(['openbox', '--reconfigure'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except OSError: pass
     @classmethod
-    def pal(c): return dict(frame='#142127', card='#1d2d35', page='#0f191e', ink='#e9f2f4', mute='#9db1ba', edge='#2f434d', hov='#24363f', on='#04211f') if c.dark else dict(frame='#dfe9eb', card='#ffffff', page='#f4f7f8', ink='#0e1c22', mute='#4c5e67', edge='#c9d6da', hov='#cfdcdf', on='#ffffff')
+    def pal(c): return dict(frame='#111a28', card='#1b2738', page='#0f1723', ink='#eaf0f6', mute='#a3b3c2', edge='#31425a', hov='#26364b', on='#04211f') if c.dark else dict(frame='#dfe9eb', card='#ffffff', page='#f4f7f8', ink='#0e1c22', mute='#4c5e67', edge='#c9d6da', hov='#cfdcdf', on='#ffffff')
     @classmethod
     def css(c):
         p = c.pal(); a = c.acc
@@ -1609,7 +1709,8 @@ class Over(QWidget):
     def exec(s):
         s.to(1 if LITE else 0); s.show(); s.raise_(); (s.f or s).setFocus()
         if not LITE: a = s.an = QVariantAnimation(s); a.setDuration(190); a.setEasingCurve(QEasingCurve.Type.OutCubic); a.setStartValue(0.); a.setEndValue(1.); a.valueChanged.connect(s.to); a.start()
-        s.loop = QEventLoop(); s.loop.exec(); r = s.r
+        k = s.parentWidget() and getattr(s.parentWidget().h, 'kr', lambda: None)(); k and k.veil(True)
+        s.loop = QEventLoop(); s.loop.exec(); r = s.r; k and k.veil(False)
         try: s.hide(); s.deleteLater()
         except RuntimeError: r = 0
         return r
@@ -1815,7 +1916,7 @@ class Desk(QWebEngineView):
 
 # ---------------------------------------------------------------- the browser
 class Page(QWebEnginePage):
-    def __init__(s, prof, view, host): super().__init__(prof, view); s.host = host; s.permissionRequested.connect(s.ask); s.fullScreenRequested.connect(host.full); s.certificateError.connect(lambda e: e.rejectCertificate()); s.authenticationRequired.connect(s.login); s.loadingChanged.connect(s.loaded); s.loadStarted.connect(lambda: [w.end(0) for w in host.findChildren(Over)]); s.printRequested.connect(lambda: paper(s)); s.renderProcessTerminated.connect(lambda k, n: k != QWebEnginePage.RenderProcessTerminationStatus.NormalTerminationStatus and QTimer.singleShot(0, lambda: s.setHtml(sorry(s.url().toString(), 'توقفت هذه الصفحة', 'حدث خطأ في الصفحة نفسها، وبقية الصفحات تعمل. أعد المحاولة.'), s.url())))
+    def __init__(s, prof, view, host): super().__init__(prof, view); s.host = host; s.permissionRequested.connect(s.ask); s.fullScreenRequested.connect(host.full); s.certificateError.connect(lambda e: e.rejectCertificate()); s.authenticationRequired.connect(s.login); s.loadingChanged.connect(s.loaded); s.loadStarted.connect(lambda: [w.end(0) for w in host.findChildren(Over)]); s.urlChanged.connect(s.door); s.came = ''; s.view_ = view; s.printRequested.connect(lambda: paper(s)); s.renderProcessTerminated.connect(lambda k, n: k != QWebEnginePage.RenderProcessTerminationStatus.NormalTerminationStatus and QTimer.singleShot(0, lambda: s.setHtml(sorry(s.url().toString(), 'توقفت هذه الصفحة', 'حدث خطأ في الصفحة نفسها، وبقية الصفحات تعمل. أعد المحاولة.'), s.url())))
     def javaScriptAlert(s, o, t): Sheet(s.host, o.host() or 'الصفحة', t, no=None).exec()
     def javaScriptConfirm(s, o, t): return Sheet(s.host, o.host() or 'الصفحة', t).exec() == 1
     def javaScriptPrompt(s, o, t, d): w = Sheet(s.host, o.host() or 'الصفحة', t, field=d); ok = w.exec() == 1; return (ok, w.f.text() if ok else '')
@@ -1828,25 +1929,39 @@ class Page(QWebEnginePage):
         if i.status() != QWebEngineLoadingInfo.LoadStatus.LoadFailedStatus or i.errorCode() in (-3, 0) or i.url().scheme() not in ('http', 'https'): return
         c = i.errorCode(); web = i.errorDomain() == QWebEngineLoadingInfo.ErrorDomain.HttpStatusCodeDomain
         t = ('الصفحة غير موجودة', 'هذا العنوان غير موجود في الموقع.') if web and c in (404, 410) else ('الموقع لا يستجيب الآن', 'الخلل من الموقع نفسه. حاول بعد قليل.') if web and c >= 500 else ('لا يُسمح بفتح هذه الصفحة', 'رفض الموقع عرضها.') if web else ('لا يوجد إنترنت', 'اتصل بالواي فاي أو بالسلك من الإعدادات، ثم أعد المحاولة.') if c in (-106, -21) else ('لم نجد هذا الموقع', 'تأكد من كتابة العنوان ومن اتصال الإنترنت.') if c in (-105, -137) else ('الاتصال بهذا الموقع غير آمن', 'شهادة الموقع لا تثبت هويته، فأوقف ufast فتحه لحماية بياناتك.') if -299 < c <= -200 else ('الموقع لا يستجيب', 'استغرق الرد وقتًا طويلًا. حاول مرة أخرى.') if c in (-7, -118) else ('تعذّر الوصول إلى الموقع', 'تأكد من اتصال الإنترنت، أو حاول بعد قليل.')
-        s.bad = i.url(); QTimer.singleShot(0, lambda: s.setHtml(sorry(s.bad.toString(), *t), s.bad))
+        u = i.url(); ours = lambda: (setattr(s, 'bad', u), s.setHtml(sorry(u.toString(), *t), u))
+        if not web: return QTimer.singleShot(0, ours)
+        QTimer.singleShot(350, lambda: s.runJavaScript("(()=>{const b=document.body;return b?b.innerText.trim().length+b.querySelectorAll('img,iframe,form,canvas,svg,input,script').length:0})()", lambda n: None if n or s.url() != u else ours()))
     bad = None
     def at(s): u = s.url(); return s.bad if s.bad and u.scheme() == 'data' else u
     def again(s): s.load(s.bad) if s.bad and s.url().scheme() == 'data' else s.triggerAction(QWebEnginePage.WebAction.Reload)
     def login(s, u, a):
         w = Sheet(s.host, 'تسجيل الدخول إلى ' + u.host(), 'يطلب الموقع اسم مستخدم وكلمة مرور.', field='', second='كلمة المرور', ok='دخول'); w.f.setPlaceholderText('اسم المستخدم')
         if w.exec() == 1: a.setUser(w.f.text()); a.setPassword(w.g.text())
-    def createWindow(s, kind): return browser().fresh() if not isinstance(s.host, WebApp) or kind != QWebEnginePage.WebWindowType.WebDialog else Popup(s.host).v
+    def createWindow(s, kind): w = browser().fresh() if not isinstance(s.host, WebApp) or kind != QWebEnginePage.WebWindowType.WebDialog else Popup(s.host).v; w = w if isinstance(w, QWebEnginePage) else w.page(); w.came = s.url().toString(); return w
+    told = False
+    # A page that needs a Google account is filled by Chrome where it stands; a site that was entered so opens so from then on
+    def door(s, u):
+        if not shutout(u): s.came = u.toString() if u.scheme() in ('http', 'https') else s.came; s.told = False; return
+        if s.told: return
+        s.told = True; to = s.host.home_ if isinstance(s.host, WebApp) else meant(u, s.came); g = urlparse(to).netloc; QTimer.singleShot(0, lambda: s.fill(to, g.endswith(('.google.com', '.youtube.com'))))
+    def fill(s, u, door=False):
+        if isinstance(s.host, Browser): return s.host.turn(s.view_, u, door)
+        b = browser(); b.tab(); b.turn(b.v(), u, door); s.host.close()
+    def acceptNavigationRequest(s, u, kind, main):
+        if main and isinstance(s.host, Browser) and Kr.has() and inside(u): QTimer.singleShot(0, lambda: s.fill(u.toString())); return False
+        return True
     def ask(s, p):
         T = QWebEnginePermission.PermissionType; n = {T.MediaAudioCapture: 'الميكروفون', T.MediaVideoCapture: 'الكاميرا', T.MediaAudioVideoCapture: 'الكاميرا والميكروفون', T.Geolocation: 'موقعك', T.Notifications: 'إرسال الإشعارات', T.DesktopVideoCapture: 'مشاركة شاشتك', T.DesktopAudioVideoCapture: 'مشاركة شاشتك', T.ClipboardReadWrite: 'الحافظة'}.get(p.permissionType())
         if not n: return p.deny()
-        s.host.question(f'يطلب {p.origin().host()} الإذن: {n}', lambda y: p.grant() if y else p.deny())
+        s.host.question(f'يطلب {p.origin().host()} الإذن: {n}', lambda y: p.grant() if y else p.deny(), of=s)
 
 # Every ufast window is a tinted frame that holds the page as a rounded card. Nothing of the engine's own look is shown.
 class Frame(QWidget):
     E = 7
     def __init__(s, host): super().__init__(); s.h = host; s.setMouseTracking(True)
     def paintEvent(s, e):
-        q = QPainter(s); q.fillRect(e.rect(), QColor(Look.pal()['frame']))
+        q = QPainter(s); q.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform); q.fillRect(e.rect(), Look.brush(s))
         if not s.h.isMaximized() and not s.h.isFullScreen(): q.setPen(QColor('#35494f' if Look.dark else '#b4c5ca')); q.drawRect(s.rect().adjusted(0, 0, -1, -1))     # keeps windows apart where they overlap
     def edge(s, p):
         e = Qt.Edge(0); w, h, k = s.width(), s.height(), s.E * 2
@@ -1865,7 +1980,7 @@ class Frame(QWidget):
 class Corner(QWidget):
     def __init__(s, o, k, r=16): super().__init__(o); s.k = k; s.r = r; s.resize(r, r); s.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
     def paintEvent(s, e):
-        q = QPainter(s); q.setRenderHint(QPainter.RenderHint.Antialiasing); r = s.r; a = QPainterPath(); a.addRect(QRectF(0, 0, r, r)); b = QPainterPath(); b.addEllipse(QRectF(-r * (s.k & 1), -r * (s.k >> 1), 2 * r, 2 * r)); q.fillPath(a - b, QColor(Look.pal()['frame']))
+        q = QPainter(s); q.setRenderHint(QPainter.RenderHint.Antialiasing); r = s.r; a = QPainterPath(); a.addRect(QRectF(0, 0, r, r)); b = QPainterPath(); b.addEllipse(QRectF(-r * (s.k & 1), -r * (s.k >> 1), 2 * r, 2 * r)); q.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform); q.fillPath(a - b, Look.brush(s))
 class Card(QWidget):
     def __init__(s, w): super().__init__(); s.w = w; w.setParent(s); s.c = [Corner(s, k) for k in range(4)]; s.round = True
     def resizeEvent(s, e): s.w.setGeometry(s.rect()); [c.move((s.width() - c.r) * (c.k & 1), (s.height() - c.r) * (c.k >> 1)) for c in s.c]; s.top()
@@ -1875,7 +1990,8 @@ class Host(QMainWindow):
     def __init__(s):
         super().__init__(); s.setWindowFlags(Qt.WindowType.Window | Qt.WindowType.FramelessWindowHint); s.setLayoutDirection(Qt.LayoutDirection.RightToLeft); s.q = []; s.fr = Frame(s); s.setCentralWidget(s.fr); s.setMinimumSize(420, 320)
         s.note = QWidget(objectName='note'); h = QHBoxLayout(s.note); h.setContentsMargins(14, 7, 8, 7); s.lab = QLabel(); s.lab.setWordWrap(True); h.addWidget(s.lab, 1)
-        for t, v in (('سماح', 1), ('رفض', 0)): b = QPushButton(t); b.clicked.connect(lambda _, v=v: s.answer(v)); h.addWidget(b)
+        s.yn = []
+        for v in (1, 0): b = QPushButton(); b.clicked.connect(lambda _, v=v: s.answer(v)); h.addWidget(b); s.yn.append(b)
         s.note.setAttribute(Qt.WidgetAttribute.WA_StyledBackground); s.note.hide(); Look.subs.append(s.paint)
     def btn(s, g, t, f, n=''): b = QToolButton(toolTip=t, accessibleName=t, objectName=n); b.g = g; b.setIcon(glyph(G[g], Look.pal()['ink'])); b.setIconSize(QSize(20, 20)); b.setCursor(Qt.CursorShape.PointingHandCursor); b.setFocusPolicy(Qt.FocusPolicy.TabFocus); b.clicked.connect(lambda _=0: f()); return b
     def winbtns(s): return [s.btn('min', 'تصغير', s.showMinimized), s.btn('two', 'تقسيم الشاشة', lambda: tell('PC.split', str(int(s.winId())))), s.btn('max', 'تكبير', s.grow), s.btn('x', 'إغلاق', s.close, 'cl')]
@@ -1884,10 +2000,16 @@ class Host(QMainWindow):
         s.setStyleSheet(Look.css()); s.fr.update(); c = Look.pal()['ink']
         for b in s.findChildren(QToolButton): hasattr(b, 'g') and b.setIcon(glyph(G[b.g], c))
         for b in s.findChildren(Corner): b.update()
-    def question(s, t, f): s.q.append((t, f)); s.ask()
-    def ask(s): s.note.setVisible(bool(s.q)); s.q and s.lab.setText(s.q[0][0])
+    def glass(s): s.fr.update(); [b.update() for b in s.findChildren(Corner)]
+    def moveEvent(s, e): super().moveEvent(e); s.glass()
+    def question(s, t, f, yes='سماح', no='رفض', of=None): s.q.append((t, f, yes, no, of)); s.ask()
+    def cur(s): return s.v.page() if hasattr(s, 'v') else None
+    def asked(s): c = s.cur(); return [x for x in s.q if x[4] is None or x[4] is c]
+    def gone(s, of): s.q = [x for x in s.q if x[4] is not of]; s.ask()
+    def ask(s): L = s.asked(); s.note.setVisible(bool(L)); L and (s.lab.setText(L[0][0]), s.yn[0].setText(L[0][2]), s.yn[1].setText(L[0][3]))
     def answer(s, v):
-        if s.q: s.q.pop(0)[1](v)
+        L = s.asked()
+        if L: s.q.remove(L[0]); L[0][1](v)
         s.ask()
     def full(s, r):
         r.accept(); on = r.toggleOn(); pg = s.sender()
@@ -1923,34 +2045,37 @@ class WebApp(Solo):
     @classmethod
     def show_app(c, i): (c.open.get(i) or c(i)).front()
     def __init__(s, i):
-        w = WEBS[i]; p = QPixmap(); p.loadFromData(Apps.icon(i)[0]); super().__init__(p); s.i = i; WebApp.open[i] = s; s.setWindowRole('app:' + i); s.setWindowTitle(w[3]); s.ti.setText(w[3]); s.setWindowIcon(QIcon(p)); s.v.page().setBackgroundColor(QColor(Look.pal()['page']))
+        w = WEBS[i]; p = QPixmap(); p.loadFromData(Apps.icon(i)[0]); super().__init__(p); s.i = i; s.home_ = w[1]; WebApp.open[i] = s; s.setWindowRole('app:' + i); s.setWindowTitle(w[3]); s.ti.setText(w[3]); s.setWindowIcon(QIcon(p)); s.v.page().setBackgroundColor(QColor(Look.pal()['page']))
         s.v.titleChanged.connect(lambda t: s.setWindowTitle(f'{t[:60]}، {w[3]}' if t and w[3] not in t and not t.startswith(('about:', 'data:')) else w[3] if not t or ':' in t[:6] else t)); s.v.load(QUrl(w[1])); place(s, 1120, 740)
     def closeEvent(s, e): super().closeEvent(e); WebApp.open.pop(s.i, None); s.v.page().deleteLater(); s.deleteLater()
 
 def sorry(u, a='تعذّر فتح الصفحة', b='تأكد من الاتصال بالإنترنت ومن كتابة العنوان، ثم أعد المحاولة.'):
     p = Look.pal(); return f"""<html dir=rtl lang=ar><meta name=viewport content="width=device-width"><title>{a}</title><body style="margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:10px;text-align:center;font:17px/1.8 'Readex Pro','Noto Sans Arabic';background:{p['page']};color:{p['ink']}"><svg width=120 height=120 viewBox="0 0 120 120" fill=none stroke-width=2><path d="M60 6L76 22h22v22l16 16-16 16v22H76l-16 16-16-16H22V76L6 60l16-16V22h22z" stroke="#f3b544"/><path d="M42 54a26 26 0 0 1 36 0M50 63a14 14 0 0 1 20 0M60 74h0M40 40l40 40" stroke="{Look.acc}" stroke-width=4 stroke-linecap=round /></svg><h2 style="margin:8px 0 0;font-weight:600">{a}</h2><p style="margin:0;max-width:30em;color:{p['mute']}">{b}</p><a href="{html.escape(u)}" style="margin-top:10px;padding:10px 28px;border-radius:14px;background:{Look.acc};color:{p['on']};text-decoration:none;font-weight:500">إعادة المحاولة</a></html>"""
 
-# ---------------------------------------------------------------- the browser: a side rail with the address, favourites and open pages; the page fills the rest
+# ---------------------------------------------------------------- the browser: the address in the middle of a slim bar, the open pages at the side, and the wallpaper's own glass behind them
 class Tab(QFrame):
     def __init__(s, o):
-        super().__init__(objectName='tab'); s.o = o; s.setAttribute(Qt.WidgetAttribute.WA_StyledBackground); s.setFixedHeight(42); s.setCursor(Qt.CursorShape.PointingHandCursor); h = QHBoxLayout(s); h.setContentsMargins(11, 0, 6, 0); h.setSpacing(9); s.i = QLabel(); s.i.setFixedSize(18, 18); s.i.setScaledContents(True); s.i.setPixmap(glyph(G['globe'], '#8aa0a8').pixmap(36)); s.t = QLabel(); s.t.setTextFormat(Qt.TextFormat.PlainText); s.t.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred); s.x = o.h.btn('x', 'إغلاق الصفحة', lambda: o.shut.emit(o.L.index(s))); s.x.setIconSize(QSize(15, 15)); h.addWidget(s.i); h.addWidget(s.t, 1); h.addWidget(s.x)
+        super().__init__(objectName='tab'); s.o = o; s.full = ''; s.setAttribute(Qt.WidgetAttribute.WA_StyledBackground); s.setFixedHeight(42); s.setCursor(Qt.CursorShape.PointingHandCursor); h = s.h = QHBoxLayout(s); h.setContentsMargins(12, 0, 6, 0); h.setSpacing(10); s.i = QLabel(); s.i.setFixedSize(18, 18); s.i.setScaledContents(True); s.i.setPixmap(glyph(G['globe'], '#8aa0a8').pixmap(36)); s.t = QLabel(); s.t.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignAbsolute); s.t.setTextFormat(Qt.TextFormat.PlainText); s.t.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred); s.x = o.h.btn('x', 'إغلاق الصفحة', lambda: o.shut.emit(o.L.index(s))); s.x.setIconSize(QSize(14, 14)); h.addWidget(s.i); h.addWidget(s.t, 1); h.addWidget(s.x); s.slim(o.h.mini)
     def mousePressEvent(s, e): (s.o.shut.emit(s.o.L.index(s)) if e.button() == Qt.MouseButton.MiddleButton else s.o.pick(s.o.L.index(s)))
+    def enterEvent(s, e): s.x.setVisible(not s.o.h.mini)
+    def leaveEvent(s, e): s.x.setVisible(not s.o.h.mini and s.property('on') == '1')
+    def slim(s, on): s.t.setVisible(not on); s.x.setVisible(not on and s.property('on') == '1'); s.h.setContentsMargins(*((13, 0, 13, 0) if on else (12, 0, 6, 0)))
     def say(s, t): s.full = t; s.setToolTip(t); s.resizeEvent(None)
-    def resizeEvent(s, e): s.t.setText(s.t.fontMetrics().elidedText(getattr(s, 'full', ''), Qt.TextElideMode.ElideRight, max(30, s.width() - 82)))
+    def resizeEvent(s, e): s.t.setText(s.t.fontMetrics().elidedText(s.full, Qt.TextElideMode.ElideRight, max(30, s.width() - 82)))
 class Tabs(QScrollArea):
     changed = pyqtSignal(int); shut = pyqtSignal(int)
-    def __init__(s, h): super().__init__(); s.h = h; s.L = []; s.n = -1; s.setWidgetResizable(True); s.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff); s.b = QWidget(objectName='clear'); s.v = QVBoxLayout(s.b); s.v.setContentsMargins(0, 0, 0, 0); s.v.setSpacing(3); s.v.addStretch(1); s.setWidget(s.b); s.viewport().setAutoFillBackground(False)
+    def __init__(s, h): super().__init__(); s.h = h; s.L = []; s.n = -1; s.setWidgetResizable(True); s.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff); s.b = QWidget(objectName='clear'); s.v = QVBoxLayout(s.b); s.v.setContentsMargins(0, 0, 0, 0); s.v.setSpacing(4); s.v.addStretch(1); s.setWidget(s.b); s.viewport().setAutoFillBackground(False)
     def count(s): return len(s.L)
     def add(s, t): w = Tab(s); s.L.append(w); s.v.insertWidget(len(s.L) - 1, w); w.say(t); w.x.setIcon(glyph(G['x'], Look.pal()['ink'])); return len(s.L) - 1
     def text(s, i, t): 0 <= i < len(s.L) and s.L[i].say(t)
     def icon(s, i, c): 0 <= i < len(s.L) and not c.isNull() and s.L[i].i.setPixmap(c.pixmap(36))
     def pick(s, i):
         s.n = i
-        for k, w in enumerate(s.L): w.setProperty('on', '1' if k == i else '0'); w.style().unpolish(w); w.style().polish(w)
+        for k, w in enumerate(s.L): w.setProperty('on', '1' if k == i else '0'); w.x.setVisible(k == i and not s.h.mini); w.style().unpolish(w); w.style().polish(w)
         s.ensureWidgetVisible(s.L[i]); s.changed.emit(i)
     def drop(s, i): w = s.L.pop(i); s.v.removeWidget(w); w.deleteLater(); s.pick(min(s.n if s.n < i else max(0, s.n - 1), len(s.L) - 1))
 
-KINDS = [('web', 'الكل'), ('img', 'صور'), ('vid', 'فيديو'), ('news', 'أخبار'), ('shop', 'تسوق'), ('map', 'خرائط')]
+ENGS = [('google', 'قوقل'), ('bing', 'بنق'), ('duck', 'دك دك قو')]
 def seen(u):
     # Which engine, kind of results and words an address stands for, if it is one of our searches.
     from urllib.parse import parse_qs; p = urlparse(u); q = {k: v[0] for k, v in parse_qs(p.query).items()}; h = p.netloc
@@ -1958,7 +2083,94 @@ def seen(u):
     if h.startswith('www.google.') and p.path.startswith('/maps/search/'): return 'google', 'map', unquote(p.path.split('/')[3]).replace('+', ' ')
     if h.endswith('bing.com') and q.get('q'): return 'bing', {'images': 'img', 'videos': 'vid', 'shop': 'shop', 'news': 'news', 'maps': 'map'}.get(p.path.split('/')[1], 'web'), q['q']
     if h == 'duckduckgo.com' and q.get('q'): return 'duck', {'images': 'img', 'videos': 'vid', 'shopping': 'shop', 'news': 'news'}.get(q.get('ia'), 'map' if 'iaxm' in q else 'web'), q['q']
-DRESS = (HERE / 'results.js').read_text(encoding='utf-8') if (HERE / 'results.js').exists() else ''
+# Google's accounts are entered from a large browser only. What leads to that door and back by itself is left alone.
+def shutout(u): return u.host() == 'accounts.google.com' and bool(re.match(r'/(v\d/)?(signin|ServiceLogin|InteractiveLogin|AccountChooser|AddSession)', u.path()))
+def meant(u, came):
+    q = parse_qs(u.query()); to = (q.get('continue') or [''])[0]; h = urlparse(to).netloc
+    return to if 'client_id' not in q and 'OAuth' not in u.query() and (h == 'google.com' or h.endswith(('.google.com', '.youtube.com'))) else came if came.startswith('http') else 'https://myaccount.google.com/'
+# The sites that were entered with an account: Chrome fills their pages from the start
+def inside(u): return u.scheme() in ('http', 'https') and u.host() in Browser.kept.get('in', [])
+
+# ---------------------------------------------------------------- a page of the browser that real Chrome fills
+# Google's accounts are entered from a large browser only, so Chrome itself works inside the page: its window has no frame of its own, lies exactly
+# over the page's place, moves, folds and closes with it, and is never seen outside. It says to every site what it is, for that is what it is.
+class Kr(QWidget):
+    DIR = HOME / '.var/app' / CHROME / 'config/ufast'; all = {}; due = []; KEYS = {'t': 'tab', 'w': 'shut', 'l': 'addr', 'b': 'side', 'd': 'star', 'Tab': 'next'}
+    @staticmethod
+    def has(): return CHROME in Apps.flat
+    def __init__(s, o, u='', i=None, door=False):
+        super().__init__(); s.o = o; s.u = QUrl(u); s.door = door; s.i = None; s.name = ''; s.full = False; s.z = 1.; s.off = False; s.setAttribute(Qt.WidgetAttribute.WA_StyledBackground); s.setObjectName('kr'); v = QVBoxLayout(s); v.setSpacing(14); v.addStretch(1)
+        s.ic = QLabel(); s.ic.setPixmap(glyph(G['globe'], Look.acc, 1.4, 34).pixmap(68)); s.a = QLabel(objectName='big'); s.b = QLabel(objectName='say'); s.b.setWordWrap(True); s.b.setFixedWidth(460); s.p = QProgressBar(textVisible=False, maximum=100); s.p.setFixedWidth(320); s.y = QPushButton('جهّزه', objectName='yes'); s.y.setMinimumWidth(190); s.y.clicked.connect(s.fetch)
+        for w in (s.ic, s.a, s.b, s.p, s.y): w.setAlignment(Qt.AlignmentFlag.AlignCenter) if isinstance(w, QLabel) else None; v.addWidget(w, 0, Qt.AlignmentFlag.AlignCenter)
+        v.addStretch(1); s.tm = QTimer(s); s.tm.setInterval(500); s.tm.timeout.connect(s.watch)
+        if i: s.take(i)
+        elif s.has(): s.run()
+        else: s.say('تجهيز حساب قوقل', 'قوقل لا يقبل الدخول إلى حساباته إلا من كروم. أجهّز محرّكه هنا مرة واحدة، وحجمه نحو ٤٠٠ م.ب، وبعدها تدخل بحسابك من هذه الصفحة نفسها.', y=True)
+    def say(s, a, b='', y=False, p=None): s.a.setText(a); s.b.setText(b); s.b.setFixedHeight(max(1, s.b.heightForWidth(460))); s.b.setVisible(bool(b)); s.y.setVisible(y); s.p.setVisible(p is not None); p is not None and (s.p.setMaximum(100 if p else 0), s.p.setValue(p))
+    # ---- bringing Chrome, once
+    def fetch(s): Apps.cmd('install', CHROME); s.say('يُنزَّل محرّك كروم', 'أتصل بالمصدر', p=0); s.n = 0; s.tm.start()
+    def watch(s):
+        j = Apps.jobs.get(CHROME); k = getattr(j, 'said', None) or {}
+        if s.has() and not j: s.tm.stop(); return s.run()
+        if j: s.n = 0; return s.say('يُنزَّل محرّك كروم', k.get('m') or 'أتصل بالمصدر', p=int(k.get('p') or 0))
+        s.n += 1
+        if s.n > 8: s.tm.stop(); s.say('لم يكتمل التنزيل', 'تأكد من الإنترنت ومن المساحة الفارغة، ثم أعد المحاولة.', y=True)
+    # ---- starting it, and taking the window that opens. One who pressed «sign in» comes straight to the door, and from there to the site.
+    def first(s): u = s.u.toString(QUrl.ComponentFormattingOption.FullyEncoded); return 'https://accounts.google.com/ServiceLogin?hl=ar&continue=' + quote(u, safe='') if s.door else u
+    def run(s):
+        s.say('يفتح…', s.u.host()); d = s.DIR / 'Default'; f = d / 'Preferences'
+        if not f.exists():
+            d.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps({'browser': {'custom_chrome_frame': False}, 'translate': {'enabled': False}, 'signin': {'allowed': False, 'allowed_on_next_startup': False}, 'download': {'default_directory': str(DOWN), 'prompt_for_download': False}, 'intl': {'accept_languages': 'ar,en-US,en', 'selected_languages': 'ar,en-US,en'}}), encoding='utf-8')
+        Kr.due.append(s); subprocess.Popen(['flatpak', 'run', '--env=LANGUAGE=ar', CHROME, f'--user-data-dir={s.DIR}', '--class=ufasttab', '--no-first-run', '--no-default-browser-check', '--password-store=basic', '--hide-crash-restore-bubble', '--lang=ar', '--app=' + s.first()], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        QTimer.singleShot(45000, lambda: s in Kr.due and (Kr.due.remove(s), s.say('لم يفتح محرّك كروم', 'أغلق الصفحة وافتحها من جديد. وإن تكرر، احذف كروم من المتجر ثم جهّزه هنا.')))
+    def take(s, i): old, s.i = s.i, i; Kr.all[i] = s; old and wm.kr_end(old); s.say(''); s.ic.hide(); QTimer.singleShot(0, lambda: s.here() and s.show_())
+    @classmethod
+    def seen(c, i):
+        k = c.all.get(i)
+        if k: return (k.place(True), [QTimer.singleShot(t, k.place) for t in (350, 1200)]) if k.here() else k.hide_()
+        while c.due:
+            k = c.due.pop(0)
+            try: return k.take(i)
+            except RuntimeError: continue
+        b = browser(); b.adopt(Kr(b, i=i))                       # opened by a page inside Chrome itself
+    @classmethod
+    def named(c, i, n): k = c.all.get(i); k and n and (setattr(k, 'name', n), k.o.called(k))
+    @classmethod
+    def left(c, i): k = c.all.pop(i, None); k and k.i == i and (setattr(k, 'i', None), k.o.lost(k))
+    # ---- where it lies
+    def here(s):
+        try: return s.i and s.isVisible() and not s.off and not s.window().isMinimized()
+        except RuntimeError: return False
+    def box(s): z = desk.devicePixelRatioF(); p = s.mapToGlobal(QPoint(0, 0)); return [round(v * z) for v in (p.x(), p.y(), s.width(), s.height())], round(16 * z) if s.o.card.round else 0
+    def place(s, front=False): s.here() and not s.full and wm.kr_put(s.i, int(s.window().winId()), *s.box(), front)
+    def show_(s): s.i and wm.kr_show(s.i); s.place(True); [QTimer.singleShot(t, s.place) for t in (350, 1200)]
+    def hide_(s): s.i and wm.kr_hide(s.i)
+    def showEvent(s, e): super().showEvent(e); QTimer.singleShot(0, lambda: s.here() and s.show_())
+    def hideEvent(s, e): super().hideEvent(e); s.hide_() if not s.window().isMinimized() else None
+    def resizeEvent(s, e): super().resizeEvent(e); s.place()
+    def veil(s, on): s.off = on; s.hide_() if on else s.show_()
+    def end(s): i, s.i = s.i, None; i and (Kr.all.pop(i, None), wm.kr_end(i)); s in Kr.due and Kr.due.remove(s); s.tm.stop()
+    # ---- what the browser asks of any page, answered with Chrome's own keys
+    def key(s, *k): s.i and wm.kr_key(s.i, k)
+    def page(s): return s
+    def at(s): return s.u
+    def url(s): return s.u
+    def title(s): return s.name or s.u.host()
+    def icon(s): return QIcon()
+    def history(s): return s
+    def canGoBack(s): return bool(s.i)
+    def canGoForward(s): return bool(s.i)
+    def back(s): s.key('Alt_L', 'Left')
+    def forward(s): s.key('Alt_L', 'Right')
+    def again(s): s.key('Control_L', 'r')
+    def stop(s): s.key('Escape')
+    def isLoading(s): return False
+    def zoomFactor(s): return s.z
+    def setZoomFactor(s, v): s.key('Control_L', 'equal' if v > s.z else '0' if v == 1 else 'minus'); s.z = v
+    def findText(s, *a): pass
+    def runJavaScript(s, *a): pass
+    def setBackgroundColor(s, c): pass
+    def load(s, u): s.o.load(s, u)
 
 # Looks for a word in the page, from a slim bar above it.
 class Find(QWidget):
@@ -1988,68 +2200,131 @@ class Down(QFrame):
         if s.d.state() == QWebEngineDownloadRequest.DownloadState.DownloadCompleted and Pkg.kind(f) and f.is_file(): tell('PC.pkg', Pkg.info(f))
         else: tell('PC.files', str(DOWN))
 
+# The address: the site's name in the middle while you read, and the whole of it, chosen, as soon as you press it.
+class Addr(QLineEdit):
+    def __init__(s, o): super().__init__(objectName='addr', placeholderText='ابحث في الويب أو اكتب عنوانًا'); s.o = o; s.setAlignment(Qt.AlignmentFlag.AlignCenter); s.setFrame(False)
+    def ring(s, on): p = s.parentWidget(); p.setProperty('on', '1' if on else '0'); p.style().unpolish(p); p.style().polish(p)
+    STAY = (Qt.FocusReason.PopupFocusReason, Qt.FocusReason.ActiveWindowFocusReason)
+    def focusInEvent(s, e):
+        super().focusInEvent(e); s.ring(True)
+        if s.isModified() or e.reason() == Qt.FocusReason.PopupFocusReason: return
+        s.setText(s.o.words(True)); s.setAlignment(Qt.AlignmentFlag.AlignAbsolute | (Qt.AlignmentFlag.AlignLeft if s.text().isascii() and s.text() else Qt.AlignmentFlag.AlignRight)); QTimer.singleShot(0, s.selectAll)
+    def focusOutEvent(s, e):
+        super().focusOutEvent(e)
+        if e.reason() not in s.STAY: s.ring(False); s.setModified(False); s.setAlignment(Qt.AlignmentFlag.AlignCenter); s.setText(s.o.words())
+    def keyPressEvent(s, e): s.o.v().setFocus() if e.key() == Qt.Key.Key_Escape else super().keyPressEvent(e)
+
 class Browser(Host):
-    me = None; downs = []; eng = 'duck'; mine = {'marks': [], 'hist': []}
+    me = None; downs = []; mine = {'marks': [], 'hist': []}; kept = load('browser.json', {}); eng = kept.get('eng', 'google'); W = (244, 66)
+    @classmethod
+    def keep(c, **k): c.kept.update(k); c.eng = c.kept.get('eng', 'google'); store('browser.json', c.kept)
     def __init__(s):
-        super().__init__(); Browser.me = s; s.setWindowRole('browser'); s.setWindowTitle('متصفح ufast'); s.setWindowIcon(QIcon(str(SITE / 'icons/web.webp'))); s.marks = set(Browser.mine['marks']); s.lead = True
-        box = QHBoxLayout(s.fr); box.setContentsMargins(8, 8, 8, 8); box.setSpacing(8); s.rail = QWidget(objectName='clear'); s.rail.setFixedWidth(272); r = QVBoxLayout(s.rail); r.setContentsMargins(0, 0, 0, 0); r.setSpacing(8); s.rail.setMouseTracking(True)
+        super().__init__(); Browser.me = s; s.setWindowRole('browser'); s.setWindowTitle('متصفح ufast'); s.setWindowIcon(QIcon(str(SITE / 'icons/web.webp'))); s.marks = set(Browser.mine['marks']); s.want = s.mini = bool(Browser.kept.get('mini'))
+        box = QVBoxLayout(s.fr); box.setContentsMargins(8, 6, 8, 8); box.setSpacing(6)
         def row(*w, gap=2):
             h = QHBoxLayout(); h.setSpacing(gap); h.setContentsMargins(0, 0, 0, 0)
-            for x in w: h.addStretch(1) if x is None else h.addWidget(x)
+            for x in w: h.addStretch(x) if isinstance(x, int) else h.addWidget(x)
             return h
-        im = QLabel(); im.setPixmap(QPixmap(str(SITE / 'icons/web.webp')).scaled(28, 28, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)); tt = QLabel('المتصفح', objectName='ttl'); h = row(im, tt, None, s.btn('side', 'إخفاء الشريط الجانبي', lambda: s.slide(False)), *s.winbtns()); h.insertSpacing(0, 5); h.insertSpacing(2, 5); r.addLayout(h)
-        s.a = QLineEdit(placeholderText='ابحث أو اكتب عنوان موقع'); s.a.returnPressed.connect(s.go); s.lk = s.a.addAction(glyph(G['find']), QLineEdit.ActionPosition.LeadingPosition); r.addWidget(s.a)
-        s.m = QStandardItemModel(s); c = QCompleter(s.m, s); c.setFilterMode(Qt.MatchFlag.MatchContains); c.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive); c.setMaxVisibleItems(7); s.hl = Hints(); s.hl.setMouseTracking(True); s.hl.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff); c.setPopup(s.hl); s.hl.setItemDelegate(Hint(s.hl)); s.hl.setStyleSheet(Look.css()); s.a.setCompleter(c); c.activated[str].connect(lambda t: QTimer.singleShot(0, s.go)); s.a.textEdited.connect(lambda t: (s.hints(), s.lk.setIcon(glyph(G['find'], Look.acc, 2))))
-        s.bk = s.btn('back', 'رجوع', lambda: s.v().back()); s.fw = s.btn('next', 'تقدم', lambda: s.v().forward()); s.rl = s.btn('re', 'تحديث', lambda: s.v().stop() if s.busy() else s.v().page().again()); s.hm = s.btn('home', 'صفحة البداية', lambda: s.v().load(QUrl(ORIGIN + '/pc/start.html'))); s.st = s.btn('star', 'أضف إلى المفضلة', s.star); s.dl = s.btn('down', 'التنزيلات', lambda: tell('PC.files', str(DOWN)))
-        r.addLayout(row(s.bk, None, s.fw, None, s.rl, None, s.hm, None, s.st, None, s.dl)); s.cat = QWidget(objectName='clear'); g = QGridLayout(s.cat); g.setContentsMargins(0, 2, 0, 2); g.setSpacing(6); s.kb = {}
-        for i, (k, t) in enumerate(KINDS): b = QPushButton(t, checkable=True); b.clicked.connect(lambda _, k=k: s.kind(k)); s.kb[k] = b; g.addWidget(b, i // 3, i % 3)
-        r.addWidget(s.cat); s.cat.hide(); s.pins = QWidget(objectName='clear'); g = QGridLayout(s.pins); g.setContentsMargins(0, 4, 0, 4); g.setSpacing(7)
+        # ---- the bar: ways on the right, the address in the middle, the window on the left
+        s.sd = s.btn('side', 'طيّ القائمة الجانبية', s.side); s.bk = s.btn('back', 'رجوع', lambda: s.v().back()); s.fw = s.btn('next', 'تقدم', lambda: s.v().forward()); s.rl = s.btn('re', 'تحديث', lambda: s.v().stop() if s.busy() else s.v().page().again()); s.hm = s.btn('home', 'صفحة البداية', lambda: s.v().load(QUrl(ORIGIN + '/pc/start.html')))
+        s.pill = QFrame(objectName='pill'); s.pill.setAttribute(Qt.WidgetAttribute.WA_StyledBackground); s.pill.setFixedHeight(42); s.pill.setMaximumWidth(680); h = QHBoxLayout(s.pill); h.setContentsMargins(5, 0, 5, 0); h.setSpacing(2); s.lk = s.btn('find', 'عن اتصال هذه الصفحة', s.safe); s.a = Addr(s); s.a.returnPressed.connect(s.go); s.st = s.btn('star', 'أضف إلى المفضلة', s.star); [(b.setObjectName('in'), b.setIconSize(QSize(18, 18))) for b in (s.lk, s.st)]; h.addWidget(s.lk); h.addWidget(s.a, 1); h.addWidget(s.st)
+        s.dl = s.btn('down', 'التنزيلات', lambda: tell('PC.files', str(DOWN))); s.mr = s.btn('more', 'المزيد', s.more)
+        s.top = QWidget(objectName='clear'); s.wb = s.winbtns(); h = row(s.sd, s.bk, s.fw, s.rl, s.hm, 1, s.pill, 1, s.dl, s.mr, *s.wb); h.setStretchFactor(s.pill, 12); h.insertSpacing(5, 8); h.insertSpacing(9, 8); h.insertSpacing(12, 10); s.top.setLayout(h); box.addWidget(s.top)
+        s.m = QStandardItemModel(s); c = QCompleter(s.m, s); c.setFilterMode(Qt.MatchFlag.MatchContains); c.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive); c.setMaxVisibleItems(7); s.hl = Hints(); s.hl.setMouseTracking(True); s.hl.setMinimumWidth(380); s.hl.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff); s.hl.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff); c.setPopup(s.hl); s.hl.setItemDelegate(Hint(s.hl)); s.hl.setStyleSheet(Look.css()); s.a.setCompleter(c); c.activated[str].connect(lambda t: QTimer.singleShot(0, s.go)); s.a.textEdited.connect(lambda t: (s.hints(), s.lk.setIcon(glyph(G['find'], Look.acc, 2))))
+        # ---- the side: the sites you keep near, then the open pages. Folded, only their signs remain.
+        s.rail = QWidget(objectName='clear'); s.rail.setFixedWidth(s.W[s.mini]); r = QVBoxLayout(s.rail); r.setContentsMargins(0, 0, 0, 0); r.setSpacing(8); s.pins = QWidget(objectName='clear'); g = QGridLayout(s.pins); g.setContentsMargins(0, 0, 0, 2); g.setSpacing(7)
         for i, w in enumerate([w for w in WEBS.values() if w[2] != 'd'][:8]):
-            b = QToolButton(toolTip=w[3], accessibleName=w[3], objectName='app'); p = QPixmap(); p.loadFromData(Apps.icon(w[0])[0]); b.setIcon(QIcon(rounded(p, 88))); b.setIconSize(QSize(44, 44)); b.setCursor(Qt.CursorShape.PointingHandCursor); b.clicked.connect(lambda _, u=w[1]: s.v().load(QUrl(u))); g.addWidget(b, i // 4, i % 4, Qt.AlignmentFlag.AlignCenter)
-        r.addWidget(s.pins); s.cn = QLabel('الصفحات المفتوحة', objectName='mu'); h = row(s.cn, None, s.btn('plus', 'صفحة جديدة', lambda: s.tab())); h.insertSpacing(0, 6); r.addLayout(h); s.t = Tabs(s); r.addWidget(s.t, 1); s.dls = QWidget(objectName='clear'); QVBoxLayout(s.dls).setContentsMargins(0, 0, 0, 0); s.dls.layout().setSpacing(6); r.addWidget(s.dls); [s.down(d) for d in Browser.downs[-3:]]
-        s.zl = QPushButton('١٠٠٪', toolTip='الحجم الأصلي'); s.zl.clicked.connect(lambda: s.zoom(0)); r.addLayout(row(s.btn('find', 'بحث في الصفحة', s.find), None, s.btn('out', 'تصغير الصفحة', lambda: s.zoom(-.1)), s.zl, s.btn('plus', 'تكبير الصفحة', lambda: s.zoom(.1))))
-        box.addWidget(s.rail); q = QVBoxLayout(); q.setSpacing(6); box.addLayout(q, 1)
-        s.slim = QWidget(objectName='clear'); s.ti = QLabel(objectName='ttl'); s.ti.setTextFormat(Qt.TextFormat.PlainText); s.ti.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred); s.b2 = s.btn('back', 'رجوع', lambda: s.v().back()); h = row(s.btn('side', 'إظهار الشريط الجانبي', lambda: s.slide(True)), s.b2, s.btn('find', 'بحث أو عنوان', lambda: (s.slide(True), s.a.setFocus(), s.a.selectAll())), s.ti, *s.winbtns()); h.setStretch(3, 1); h.insertSpacing(3, 8); s.slim.setLayout(h); s.slim.hide(); q.addWidget(s.slim); q.addWidget(s.note); s.fb = Find(s); q.addWidget(s.fb)
-        s.k = QStackedWidget(); s.card = Card(s.k); q.addWidget(s.card, 1); s.p = QWidget(s.card); s.p.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents); s.p.setGeometry(0, 0, 0, 3); s.t.changed.connect(s.pick); s.t.shut.connect(s.shut); s.paint()
-        for k, f in (('Ctrl+T', lambda: s.tab()), ('Ctrl+W', lambda: s.shut(s.t.n)), ('Ctrl+L', lambda: (s.slide(True), s.a.setFocus(), s.a.selectAll())), ('Ctrl+B', lambda: s.slide(not s.lead)), ('Ctrl+P', lambda: paper(s.v().page(), s)), ('Ctrl+R', lambda: s.v().page().again()), ('F5', lambda: s.v().page().again()), ('Alt+Left', lambda: s.v().back()), ('Alt+Right', lambda: s.v().forward()), ('Ctrl+Tab', lambda: s.t.pick((s.t.n + 1) % s.t.count())), ('Ctrl+F', s.find), ('Ctrl++', lambda: s.zoom(.1)), ('Ctrl+=', lambda: s.zoom(.1)), ('Ctrl+-', lambda: s.zoom(-.1)), ('Ctrl+0', lambda: s.zoom(0)), ('Ctrl+P', lambda: paper(s.v().page()))): QShortcut(QKeySequence(k), s, f)
-        place(s, 1200, 760)
+            b = QToolButton(toolTip=w[3], accessibleName=w[3], objectName='pin'); p = QPixmap(); p.loadFromData(Apps.icon(w[0])[0]); b.setIcon(QIcon(rounded(p, 80))); b.setIconSize(QSize(34, 34)); b.setCursor(Qt.CursorShape.PointingHandCursor); b.clicked.connect(lambda _, u=w[1]: s.v().load(QUrl(u))); g.addWidget(b, i // 4, i % 4)
+        r.addWidget(s.pins); s.nw = s.btn('plus', 'صفحة جديدة', lambda: s.tab(), 'new'); s.nw.setText('صفحة جديدة'); s.nw.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed); r.addWidget(s.nw); s.t = Tabs(s); r.addWidget(s.t, 1); s.dls = QWidget(objectName='clear'); QVBoxLayout(s.dls).setContentsMargins(0, 0, 0, 0); s.dls.layout().setSpacing(6); r.addWidget(s.dls); [s.down(d) for d in Browser.downs[-3:]]
+        h = QHBoxLayout(); h.setSpacing(8); box.addLayout(h, 1); h.addWidget(s.rail); q = QVBoxLayout(); q.setSpacing(6); h.addLayout(q, 1); q.addWidget(s.note); s.fb = Find(s); q.addWidget(s.fb)
+        s.k = QStackedWidget(); s.card = Card(s.k); q.addWidget(s.card, 1); s.p = QWidget(s.card); s.p.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents); s.p.setAttribute(Qt.WidgetAttribute.WA_StyledBackground); s.p.setGeometry(0, 0, 0, 3); s.t.changed.connect(s.pick); s.t.shut.connect(s.shut); s.fold(); s.paint()
+        at = lambda: (s.a.setFocus(), s.a.selectAll())
+        for k, f in (('Ctrl+T', lambda: s.tab()), ('Ctrl+W', lambda: s.shut(s.t.n)), ('Ctrl+L', at), ('Ctrl+B', s.side), ('Ctrl+P', s.print_), ('Ctrl+R', lambda: s.v().page().again()), ('F5', lambda: s.v().page().again()), ('Alt+Left', lambda: s.v().back()), ('Alt+Right', lambda: s.v().forward()), ('Ctrl+Tab', lambda: s.t.pick((s.t.n + 1) % s.t.count())), ('Ctrl+F', s.find), ('Ctrl++', lambda: s.zoom(.1)), ('Ctrl+=', lambda: s.zoom(.1)), ('Ctrl+-', lambda: s.zoom(-.1)), ('Ctrl+0', lambda: s.zoom(0)), ('Ctrl+D', s.star)): QShortcut(QKeySequence(k), s, f)
+        place(s, 1240, 780)
+    def css(s):
+        a = Look.acc; w = lambda d, l: f'rgba(255,255,255,{d})' if Look.dark else l; soft, hov, on, line = w(20, 'rgba(255,255,255,130)'), w(34, 'rgba(255,255,255,190)'), w(44, 'rgba(255,255,255,235)'), w(26, 'rgba(14,40,60,26)')
+        return Look.css() + f"""
+QToolButton{{border-radius:12px}}QToolButton:hover{{background:{hov}}}QToolButton:disabled{{background:transparent}}QToolButton#cl:hover{{background:#d3344c}}
+QFrame#pill{{background:{soft};border:1px solid {line};border-radius:21px}}QFrame#pill:hover{{background:{hov}}}QFrame#pill[on="1"]{{background:{Look.pal()['card']};border:2px solid {a}}}
+QLineEdit#addr{{background:transparent;border:0;min-height:0;padding:0 6px;font-size:15px}}QToolButton#in{{min-width:32px;max-width:32px;min-height:32px;max-height:32px;border-radius:16px}}
+QToolButton#pin{{min-width:0;max-width:200px;min-height:54px;max-height:54px;border-radius:16px;background:{soft}}}QToolButton#pin:hover{{background:{on}}}
+QToolButton#new{{min-width:0;max-width:600px;min-height:40px;max-height:40px;border-radius:13px;border:1px dashed {w(60, 'rgba(14,40,60,70)')};color:{Look.pal()['ink']}}}QToolButton#new:hover{{background:{hov}}}
+QFrame#tab{{border-radius:13px;background:transparent}}QFrame#tab:hover{{background:{soft}}}QFrame#tab[on="1"]{{background:{on}}}
+QFrame#dn{{background:{soft}}}QFrame#dn:hover{{background:{hov}}}QScrollBar:vertical{{width:6px}}"""
+    def paint(s):
+        super().paint()
+        if not hasattr(s, 'p'): return
+        s.setStyleSheet(s.css()); s.p.setStyleSheet(f'background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 {Look.acc},stop:1 #ffc24a)'); s.k.count() and s.sync(); [s.mark(i, s.k.widget(i).url().toString().startswith(ORIGIN)) for i in range(s.k.count()) if s.k.widget(i).icon().isNull() or s.k.widget(i).url().toString().startswith(ORIGIN)]
     def down(s, d): s.dls.layout().addWidget(Down(s, d)); s.paint()
-    def paint(s): super().paint(); hasattr(s, 'p') and s.p.setStyleSheet(f'background:{Look.acc}'); hasattr(s, 'k') and s.k.count() and s.sync()
     def v(s): return s.k.currentWidget()
+    def cur(s): v = s.v(); return v and v.page()
+    def kr(s): v = s.v(); return v if isinstance(v, Kr) else None
     def busy(s): return s.v().page().isLoading()
+    # ---- folding the side
+    def fold(s):
+        s.pins.setVisible(not s.mini); s.dls.setVisible(not s.mini); s.nw.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly if s.mini else Qt.ToolButtonStyle.ToolButtonTextBesideIcon); [t.slim(s.mini) for t in s.t.L]; s.sd.setToolTip('فتح القائمة الجانبية' if s.mini else 'طيّ القائمة الجانبية')
+    def side(s): s.want = not s.mini; Browser.keep(mini=s.want); s.slide(s.want)
+    def resizeEvent(s, e): super().resizeEvent(e); hasattr(s, 'fb') and s.slide(s.want or s.width() < 820); s.hm.setVisible(s.width() > 700); s.dl.setVisible(s.width() > 700); s.wb[1].setVisible(s.width() > 560); s.fw.setVisible(s.width() > 700)
     def slide(s, on):
-        if s.lead == on: return
-        s.lead = on; s.slim.setVisible(not on)
-        if LITE: return s.rail.setVisible(on)
-        s.rail.setVisible(True); a = s.an = QVariantAnimation(s); a.setDuration(230); a.setEasingCurve(QEasingCurve.Type.OutCubic); a.setStartValue(s.rail.width() if on is False else 0); a.setEndValue(272 if on else 0); a.valueChanged.connect(s.rail.setFixedWidth); a.finished.connect(lambda: s.rail.setVisible(s.lead)); a.start()
-    def chrome(s, on): s.rail.setVisible(on and s.lead); s.slim.setVisible(on and not s.lead); s.fr.layout().setContentsMargins(*[8 if on else 0] * 4); s.card.round = on; s.card.top()
-    def fresh(s):
-        v = View(); v.setPage(Page(web, v, s)); s.k.addWidget(v); i = s.t.add('صفحة جديدة'); v.page().setBackgroundColor(QColor(Look.pal()['page']))
-        at = lambda: s.k.indexOf(v); v.titleChanged.connect(lambda t: (s.t.text(at(), 'صفحة البداية' if v.url().toString().startswith(ORIGIN) else t or 'صفحة'), s.sync())); v.iconChanged.connect(lambda c: s.t.icon(at(), c)); v.urlChanged.connect(lambda u: s.sync()); v.loadStarted.connect(s.sync); v.loadProgress.connect(lambda n: (v is s.v() and s.bar(n), n > 45 and s.dress(v))); v.loadFinished.connect(lambda ok, v=v: s.done(v, ok)); v.page().windowCloseRequested.connect(lambda: s.shut(at()))
-        s.t.pick(i); s.front(); return v.page()
+        if s.mini == on: return
+        s.mini = on; on and s.fold()
+        if LITE: s.rail.setFixedWidth(s.W[on]); return s.fold()
+        a = s.an = QVariantAnimation(s); a.setDuration(260); a.setEasingCurve(QEasingCurve.Type.OutCubic); a.setStartValue(s.rail.width()); a.setEndValue(s.W[on]); a.valueChanged.connect(s.rail.setFixedWidth); a.finished.connect(s.fold); a.start()
+    def chrome(s, on): s.top.setVisible(on); s.rail.setVisible(on); s.fr.layout().setContentsMargins(*((8, 6, 8, 8) if on else (0, 0, 0, 0))); s.card.round = on; s.card.top()
+    def fresh(s): v = s.make(); s.k.addWidget(v); i = s.t.add('صفحة جديدة'); s.mark(i, True); s.t.pick(i); s.front(); return v.page()
+    def make(s):
+        v = View(); v.setPage(Page(web, v, s)); v.page().setBackgroundColor(QColor(Look.pal()['page']))
+        at = lambda: s.k.indexOf(v); v.titleChanged.connect(lambda t: (s.t.text(at(), 'صفحة البداية' if v.url().toString().startswith(ORIGIN) else t or 'صفحة'), s.sync())); v.iconChanged.connect(lambda c: s.t.icon(at(), c)); v.urlChanged.connect(lambda u: s.moved(v, u)); v.loadStarted.connect(s.sync); v.loadProgress.connect(lambda n: v is s.v() and s.bar(n)); v.loadFinished.connect(lambda ok, v=v: s.done(v, ok)); v.page().windowCloseRequested.connect(lambda: s.shut(at())); return v
+    # ---- pages that Chrome fills
+    def swap(s, old, new):
+        i = s.k.indexOf(old)
+        if i < 0: return
+        on = s.v() is old; s.k.insertWidget(i, new); s.k.removeWidget(old); s.end(old); s.mark(i, False); s.t.text(i, new.title() or 'صفحة'); on and s.pick(i)
+    def turn(s, v, u, door=False):
+        h = QUrl(u).host(); L = Browser.kept.get('in', []); h in L or Browser.keep(**{'in': [*L, h][-60:]}); s.swap(v, Kr(s, u, door=door))
+    def load(s, k, u):
+        if inside(u): return s.swap(k, Kr(s, u.toString()))
+        v = s.make(); s.swap(k, v); v.load(u)
+    def adopt(s, k): s.k.addWidget(k); i = s.t.add('صفحة جديدة'); s.mark(i, False); s.t.pick(i); s.front()
+    def called(s, k): s.t.text(s.k.indexOf(k), k.title()); s.sync()
+    def lost(s, k): i = s.k.indexOf(k); i >= 0 and s.shut(i)
+    def end(s, v): v.end() if isinstance(v, Kr) else v.page().deleteLater(); v.deleteLater()
+    def moveEvent(s, e): super().moveEvent(e); k = s.kr() if hasattr(s, 'k') else None; k and k.place()
+    def does(s, w): {'tab': s.tab, 'shut': lambda: s.shut(s.t.n), 'addr': lambda: (s.front(), s.a.setFocus(), s.a.selectAll()), 'side': s.side, 'star': s.star, 'next': lambda: s.t.pick((s.t.n + 1) % s.t.count())}[w]()
+    # A page that brings no sign of its own wears ours
+    def mark(s, i, own): 0 <= i < len(s.t.L) and s.t.L[i].i.setPixmap(glyph(G['home' if own else 'globe'], Look.acc, 2).pixmap(36))
     def bar(s, n): s.p.resize(int(s.card.width() * (n if n < 100 else 0) / 100), 3); s.p.raise_()
-    def tab(s, u=None): p = s.fresh(); p.load(u or QUrl(ORIGIN + '/pc/start.html')); u or (s.lead and s.a.setFocus()); return s
-    # Results of our searches wear the ufast look; the page's own words, links and adverts stay as they are.
-    def dress(s, v):
-        r = seen(v.url().toString())
-        if DRESS and r and r[1] != 'map': v.page().runJavaScript(f'({DRESS.split(chr(10), 1)[1]})({json.dumps(dict(eng=r[0], kind=r[1], pc=1, dark=Look.dark, acc=Look.acc))})')
+    def tab(s, u=None): p = s.fresh(); p.load(u or QUrl(ORIGIN + '/pc/start.html')); (s.v() if u else s.a).setFocus(); return s
+    # The start page chooses the engine by its own address; a door that Google keeps shut for small browsers is opened in Chrome.
+    def moved(s, v, u):
+        m = re.fullmatch('eng=(google|bing|duck)', u.fragment()); own = u.toString().startswith(ORIGIN); (own or v.icon().isNull()) and s.mark(s.k.indexOf(v), own); v.page().setBackgroundColor(QColor(Look.pal()['page'] if own or u.scheme() in ('data', 'about', '') else '#ffffff'))
+        if m and u.toString().startswith(ORIGIN + '/pc/start.html'): Browser.keep(eng=m[1])
+        s.sync()
+    def start(s, v): v.page().runJavaScript(f'mine({json.dumps(Browser.mine)},{json.dumps(Browser.eng)},{json.dumps(Look.acc)},{json.dumps(Look.at)})')
     def done(s, v, ok):
         s.sync(); u = v.url()
-        if u.toString().startswith(ORIGIN + '/pc/start.html'): v.page().runJavaScript(f'mine({json.dumps(Browser.mine)},{json.dumps(Browser.eng)},{json.dumps(Look.acc)})')
-        if ok and u.scheme() in ('http', 'https') and not u.toString().startswith(ORIGIN): tell('UB.hist', u.toString()); s.dress(v)
-    def pick(s, i): hasattr(s, 'fb') and s.fb.stop(); s.k.setCurrentIndex(i); s.card.top(); s.bar(100); s.sync()
+        if u.toString().startswith(ORIGIN + '/pc/start.html'): s.start(v)
+        if ok and u.scheme() in ('http', 'https') and not u.toString().startswith(ORIGIN) and not shutout(u): tell('UB.hist', u.toString())
+    def pick(s, i): hasattr(s, 'fb') and s.fb.stop(); s.k.setCurrentIndex(i); s.card.top(); s.bar(100); s.a.hasFocus() and s.v().setFocus(); s.sync(); s.ask()
     def shut(s, i):
         if s.t.count() < 2: return s.close()
-        v = s.k.widget(i); s.k.removeWidget(v); s.t.drop(i); v.page().deleteLater(); v.deleteLater()
+        v = s.k.widget(i); s.k.removeWidget(v); s.t.drop(i); s.end(v)
+    # What the address shows: our own page nothing, a search its words, a site its name, and all of it when it is being written
+    def words(s, full=False):
+        v = s.v(); u = v.page().at().toString() if v else ''; r = seen(u)
+        if s.kr() and not full: return 'كروم  ·  ' + v.title()              # where Chrome has gone since is not known here, so no address is claimed
+        if u.startswith(ORIGIN) or u in ('', 'about:blank'): return ''
+        if r: return r[2]
+        u = unquote(u) if '%' in u and len(u) < 300 else u
+        return re.sub(r'/$', '', u) if full else re.sub(r'^https?://(www\.)?|[/?#].*$', '', u) or u[:60]
     def sync(s):
         v = s.v()
         if not v: return
-        u = v.page().at().toString(); own = u.startswith(ORIGIN) or u in ('', 'about:blank'); r = seen(u); ink = Look.pal()['ink']; t = 'صفحة البداية' if own else v.title(); s.setWindowTitle(t + '، متصفح ufast'); s.ti.setText(t); N = s.t.count(); s.cn.setText('الصفحات المفتوحة' + (f'  {str(N).translate(str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩"))}' if N > 1 else ''))
-        if not s.a.hasFocus() or not s.a.isModified(): s.a.setText('' if own else r[2] if r else re.sub(r'^https?://(www\.)?|/$', '', unquote(u) if '%' in u and len(u) < 300 else u)); s.a.setCursorPosition(0); s.a.setToolTip('' if own else u)
-        s.cat.setVisible(bool(r)); s.pins.setVisible(not r)
-        for k, b in s.kb.items(): b.setChecked(bool(r) and r[1] == k)
-        for b in (s.bk, s.b2): b.setEnabled(v.history().canGoBack())
-        s.fw.setEnabled(v.history().canGoForward()); s.rl.g = 'stop' if s.busy() else 're'; s.rl.setIcon(glyph(G[s.rl.g], ink)); s.st.setEnabled(not own); s.st.setIcon(glyph(G['star'], '#e0a100' if u in s.marks else ink, 3 if u in s.marks else 1.8)); s.lk.setIcon(glyph(G['find' if own or r else 'lock' if u.startswith('https') else 'warn'], '#c2412d' if u.startswith('http:') and not own else Look.acc, 2)); s.zl.setText(f'{round(v.zoomFactor() * 100)}'.translate(str.maketrans('0123456789', '٠١٢٣٤٥٦٧٨٩')) + '٪')
+        u = v.page().at().toString(); own = u.startswith(ORIGIN) or u in ('', 'about:blank'); r = seen(u); ink = Look.pal()['ink']; t = 'صفحة البداية' if own else v.title(); s.setWindowTitle(t + '، متصفح ufast')
+        if not s.a.hasFocus(): s.a.setText(s.words()); s.a.setToolTip('' if own else u)
+        s.bk.setEnabled(v.history().canGoBack()); s.fw.setEnabled(v.history().canGoForward())
+        for b, n in ((s.bk, 'back'), (s.fw, 'next')): b.setIcon(glyph(G[n], ink if b.isEnabled() else '#5d707a' if Look.dark else '#a9b7bd', 2))
+        s.rl.g = 'stop' if s.busy() else 're'; s.rl.setIcon(glyph(G[s.rl.g], ink)); s.st.setVisible(not own); s.st.setIcon(glyph(G['star'], '#ffb52e' if u in s.marks else ink, 3 if u in s.marks else 1.8)); s.lk.setIcon(glyph(G['globe' if s.kr() else 'find' if own or r else 'lock' if u.startswith('https') else 'warn'], '#e0523c' if u.startswith('http:') and not own else ink, 1.9))
     def hints(s):
         L = {}
         for u in [*s.marks, *Browser.mine['hist']]: r = seen(u); L.setdefault(r[2] if r else re.sub(r'^https://(www\.)?|/$', '', unquote(u)), not r)
@@ -2062,14 +2337,34 @@ class Browser(Host):
         elif re.fullmatch(r'[\w\-]+(\.[\w\-]+)+(:\d+)?(/\S*)?', t): u = QUrl('https://' + t)
         else: r = seen(s.v().url().toString()); u = QUrl(search(Browser.eng, r[1] if r else 'web', t))
         s.a.setModified(False); s.v().setFocus(); s.v().load(u)
-    def kind(s, k): r = seen(s.v().url().toString()); r and s.v().load(QUrl(search(r[0], k, r[2]))); s.sync()
+    def print_(s): k = s.kr(); k.key('Control_L', 'p') if k else paper(s.v().page(), s)
     def zoom(s, d): v = s.v(); v.setZoomFactor(1 if not d else max(.4, min(3, v.zoomFactor() + d))); s.sync()
-    def star(s): u = s.v().url().toString(); on = u not in s.marks; s.marked(u, on); tell('UB.mark', u, on)
+    def star(s):
+        u = s.v().url().toString()
+        if u.startswith('http') and not u.startswith(ORIGIN): on = u not in s.marks; s.marked(u, on); tell('UB.mark', u, on)
     def marked(s, u, on): (s.marks.add if on else s.marks.discard)(u); s.sync()
-    def find(s): s.fb.start(s.v())
+    def find(s): k = s.kr(); k.key('Control_L', 'f') if k else s.fb.start(s.v())
+    def safe(s):
+        u = s.v().page().at()
+        if u.toString().startswith(ORIGIN) or u.scheme() not in ('http', 'https'): return s.a.setFocus()
+        if s.kr(): return Sheet(s, 'صفحة يعرضها كروم', 'محرّك كروم يعمل داخل هذه الصفحة، وهو من يتحقق من أمان الاتصال وينبهك إن كان فيه خلل.', no=None).exec()
+        ok = u.scheme() == 'https'; Sheet(s, u.host(), 'الاتصال بهذا الموقع مشفّر، فلا يقرأ أحد في الطريق ما ترسله إليه.' if ok else 'الاتصال بهذا الموقع غير مشفّر. لا تكتب فيه كلمة مرور ولا رقم بطاقة.', no=None).exec()
+    # Everything else, in one list
+    def more(s):
+        v = s.v(); u = v.page().at().toString(); own = u.startswith(ORIGIN) or not u.startswith('http'); z = ar(str(round(v.zoomFactor() * 100)))
+        L = [('صفحة جديدة', lambda: s.tab()), ('بحث في الصفحة', s.find, not own), ('طباعة أو حفظ', s.print_, not own), ('نسخ الرابط', lambda: QGuiApplication.clipboard().setText(u), not own), ('افتحها بمحرّك كروم', lambda: s.turn(v, u), not own and not s.kr()), None,
+             ('تكبير الصفحة', lambda: s.zoom(.1)), ('تصغير الصفحة', lambda: s.zoom(-.1)), (f'الحجم الأصلي، والآن {z}٪', lambda: s.zoom(0)), None,
+             *[(('✓  ' if Browser.eng == k else '') + 'ابحث في ' + n, lambda k=k: s.engine(k)) for k, n in ENGS], None, ('مسح ملفات المواقع…', s.sweep)]
+        s.mn = menu(s, L); s.mn.popup(s.mr.mapToGlobal(QPoint(0, s.mr.height() + 6)))
+    def engine(s, k):
+        Browser.keep(eng=k); v = s.v()
+        if v.url().toString().startswith(ORIGIN + '/pc/start.html'): s.start(v)
+        else: r = seen(v.url().toString()); r and v.load(QUrl(search(k, r[1], r[2])))
+    def sweep(s):
+        if Sheet(s, 'مسح ملفات المواقع', 'تخرج من حساباتك في كل المواقع، وتُمسح صورها المحفوظة. المفضلة تبقى.', ok='امسح').exec() == 1: web.cookieStore().deleteAllCookies(); web.clearHttpCache(); web.clearAllVisitedLinks()
     def closeEvent(s, e):
         super().closeEvent(e); Browser.me = None
-        while s.k.count(): v = s.k.widget(0); s.k.removeWidget(v); v.page().deleteLater(); v.deleteLater()
+        while s.k.count(): v = s.k.widget(0); s.k.removeWidget(v); s.end(v)
         s.deleteLater()
 def browser(make=True): return Browser.me or (Browser() if make else None)
 
@@ -2144,11 +2439,11 @@ if __name__ == '__main__':
         for a in (A.FullScreenSupportEnabled, A.PdfViewerEnabled, A.ScreenCaptureEnabled, A.PluginsEnabled): s.setAttribute(a, True)
         s.setAttribute(A.ErrorPageEnabled, False); Look.pages.append(s)
         s.setFontFamily(QWebEngineSettings.FontFamily.StandardFont, 'Noto Sans Arabic'); return p
-    home = prof('desk'); home.settings().setAttribute(QWebEngineSettings.WebAttribute.PlaybackRequiresUserGesture, False)
+    home = prof('desk'); home.settings().setAttribute(QWebEngineSettings.WebAttribute.PlaybackRequiresUserGesture, False); home.settings().setAttribute(QWebEngineSettings.WebAttribute.ScrollAnimatorEnabled, not LITE)
     sc = QWebEngineScript(); sc.setSourceCode(SHIM); sc.setInjectionPoint(QWebEngineScript.InjectionPoint.DocumentCreation); sc.setWorldId(QWebEngineScript.ScriptWorldId.MainWorld); sc.setRunsOnSubFrames(False); home.scripts().insert(sc)
     # Pages wear thin ufast scroll bars instead of the engine's.
-    sb = QWebEngineScript(); sb.setSourceCode('''(()=>{const c=new CSSStyleSheet;c.replaceSync('::-webkit-scrollbar{width:13px;height:13px;background:transparent}::-webkit-scrollbar-thumb{background:#7f97a08c;border:4px solid transparent;border-radius:9px;background-clip:padding-box;min-height:44px}::-webkit-scrollbar-thumb:hover{background-color:#7f97a0d9}::-webkit-scrollbar-corner,::-webkit-scrollbar-track{background:transparent}');const f=()=>{document.adoptedStyleSheets.includes(c)||document.adoptedStyleSheets.push(c)};if(window===top&&/^www\\.google\\./.test(location.hostname)&&location.pathname==='/search')c.insertRule('body:has(#rcnt) :is(#searchform,#hdtb,#top_nav,#appbar,[data-lhsr]),#cnt>div:has(~#rcnt),body:has(#rcnt)>:has(~#main):not(script,style,:has(#rcnt)){display:none!important}');f();addEventListener('load',f)})()'''); sb.setInjectionPoint(QWebEngineScript.InjectionPoint.DocumentCreation); sb.setWorldId(QWebEngineScript.ScriptWorldId.MainWorld); sb.setRunsOnSubFrames(True)
-    web = prof('web'); web.scripts().insert(sb); web.setHttpUserAgent(f'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{qWebEngineChromiumVersion().split(".")[0]}.0.0.0 Safari/537.36'); web.settings().setAttribute(QWebEngineSettings.WebAttribute.PlaybackRequiresUserGesture, True); web.downloadRequested.connect(download); home.downloadRequested.connect(download)
+    sb = QWebEngineScript(); sb.setSourceCode('''(()=>{const c=new CSSStyleSheet;c.replaceSync('::-webkit-scrollbar{width:13px;height:13px;background:transparent}::-webkit-scrollbar-thumb{background:#7f97a08c;border:4px solid transparent;border-radius:9px;background-clip:padding-box;min-height:44px}::-webkit-scrollbar-thumb:hover{background-color:#7f97a0d9}::-webkit-scrollbar-corner,::-webkit-scrollbar-track{background:transparent}');const f=()=>{document.adoptedStyleSheets.includes(c)||document.adoptedStyleSheets.push(c)};f();addEventListener('load',f)})()'''); sb.setInjectionPoint(QWebEngineScript.InjectionPoint.DocumentCreation); sb.setWorldId(QWebEngineScript.ScriptWorldId.MainWorld); sb.setRunsOnSubFrames(True)
+    web = prof('web'); web.scripts().insert(sb); web.setHttpUserAgent(f'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{qWebEngineChromiumVersion().split(".")[0]}.0.0.0 Safari/537.36'); web.settings().setAttribute(QWebEngineSettings.WebAttribute.PlaybackRequiresUserGesture, True); web.settings().setAttribute(QWebEngineSettings.WebAttribute.ScrollAnimatorEnabled, not LITE); web.downloadRequested.connect(download); home.downloadRequested.connect(download)
     web.setPersistentPermissionsPolicy(QWebEngineProfile.PersistentPermissionsPolicy.StoreOnDisk); web.setNotificationPresenter(lambda n: (say(n.title(), n.message()), n.show()))
     try: BASE = set(open('/usr/lib/ufast/base-apps').read().split())
     except OSError: BASE = set()

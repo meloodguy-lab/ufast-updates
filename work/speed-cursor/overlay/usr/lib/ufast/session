@@ -3,16 +3,14 @@
 # The login hands this session one special power (waking the machine by alarm). The sandbox of the store's programs refuses to start with
 # any such power in hand, and then not one of them opens. So the session puts it down before anything else begins.
 [ -n "${UFAST_PLAIN:-}" ] || exec env UFAST_PLAIN=1 setpriv --inh-caps=-all --ambient-caps=-all "$0" "$@"
-# ufast's own mouse pointer (/usr/share/icons/ufast), for the desktop and for every program started from it.
-export XCURSOR_THEME=ufast
-export LANG=ar_SA.UTF-8 XDG_CURRENT_DESKTOP=ufast QT_QPA_PLATFORM=xcb QT_QPA_PLATFORMTHEME=gtk3 XDG_DATA_DIRS=$HOME/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share
+export XCURSOR_THEME=ufast LANG=ar_SA.UTF-8 XDG_CURRENT_DESKTOP=ufast QT_QPA_PLATFORM=xcb QT_QPA_PLATFORMTHEME=gtk3 XDG_DATA_DIRS=$HOME/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share
 /usr/lib/ufast/splash || xsetroot -solid '#06171d'
 xsetroot -cursor_name left_ptr; xset s off -dpms
 setxkbmap -layout us,ara -option grp:alt_shift_toggle
 # Sealed files are opened first. The home folder is then another one, so it is entered anew.
 if [ -e /run/ufast/data/vault.json ]; then kill "$(cat "$XDG_RUNTIME_DIR/ufast-splash" 2>/dev/null)" 2>/dev/null || true; rm -f "$XDG_RUNTIME_DIR/ufast-splash"; /usr/bin/python3 /opt/ufast/unlock.py 2>>"$XDG_RUNTIME_DIR/unlock.log" || exit 1; cd / && cd "$HOME"; mkdir -p "$HOME/.cache"; /usr/lib/ufast/splash || true; fi
 /usr/bin/python3 /opt/ufast/keep.py place 2>>"$HOME/.cache/ufast.log"
-dbus-update-activation-environment --systemd DISPLAY XAUTHORITY LANG XDG_CURRENT_DESKTOP XDG_DATA_DIRS XCURSOR_THEME
+dbus-update-activation-environment --systemd DISPLAY XAUTHORITY LANG XDG_CURRENT_DESKTOP XDG_DATA_DIRS
 systemctl --user start pipewire pipewire-pulse wireplumber 2>/dev/null &
 rm -f "$XDG_RUNTIME_DIR/openbox.xml"; /usr/lib/ufast/screen >/dev/null; openbox --config-file "$XDG_RUNTIME_DIR/openbox.xml" &
 # The desktop's log lives on the stick and only grows: past 2 MB, only its last part is kept.
