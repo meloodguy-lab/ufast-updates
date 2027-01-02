@@ -1,9 +1,10 @@
 #!/usr/bin/python3
 # ufast on a computer: the desktop (the same ufast pages), its browser, web apps, and the bridge to the machine.
 import sys, os, hashlib, json, base64, threading, secrets, subprocess, re, time, shutil, signal, ctypes, html, mimetypes, socket, select, queue
+import shlex
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import quote, unquote, urlparse, parse_qs
-import sec, kit, film, tv, keep
+import sec, kit, film, tv, keep, dress, care, mon, pull
 from pathlib import Path
 from PyQt6.QtCore import *
 from PyQt6.QtGui import *
@@ -13,8 +14,8 @@ from PyQt6.QtWidgets import *
 class Veil(QWidget):
     def __init__(s, o=None): super().__init__(o, Qt.WindowType.Widget if o else Qt.WindowType.FramelessWindowHint); s.setWindowRole('ufast-shell'); s.setWindowTitle('ufast'); s.setGeometry(QGuiApplication.primaryScreen().geometry()); s.show()
     def paintEvent(s, e):
-        q = QPainter(s); q.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform); q.fillRect(s.rect(), QColor('#06171d')); h, l, t = (QPixmap(f'/usr/share/plymouth/themes/ufast/{n}.png') for n in ('halo', 'logo', 'track')); x, y = s.width() // 2, s.height() // 2
-        q.drawPixmap(s.rect(), h); q.drawPixmap(x - l.width() // 2, y - 72 - l.height() // 2, l); q.drawPixmap(x - t.width() // 2, y + 193, t)
+        q = QPainter(s); q.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform); q.fillRect(s.rect(), QColor('#050817')); h, l = (QPixmap(f'/usr/share/plymouth/themes/ufast/{n}.png') for n in ('halo', 'logo')); x, y = s.width() // 2, s.height() // 2
+        q.drawPixmap(s.rect(), h); q.drawPixmap(x - l.width() // 2, y - 72 - l.height() // 2, l)
 # Takes away the system's start-up picture, which lies over everything until the desktop has drawn itself.
 def lift():
     p = Path(os.environ.get('XDG_RUNTIME_DIR', '/tmp')) / 'ufast-splash'
@@ -356,7 +357,7 @@ class Apps:
         c.easy()
         if j.off: return
         import pty
-        m, s = pty.openpty(); p = j.p = subprocess.Popen(['flatpak', 'install', '--user', '-y', 'flathub', ref], stdout=s, stderr=s, stdin=subprocess.DEVNULL, start_new_session=True, env={**os.environ, 'LC_ALL': 'C.UTF-8', 'TERM': 'xterm', 'COLUMNS': '160'}); os.close(s); last = (0, ''); tail = head = ''; W = None; mb = lambda b: ar(round(b / 1048576))
+        m, s = pty.openpty(); p = j.p = subprocess.Popen(['nice', '-n', '10', 'ionice', '-c', '2', '-n', '7', 'flatpak', 'install', '--user', '-y', 'flathub', ref], stdout=s, stderr=s, stdin=subprocess.DEVNULL, start_new_session=True, env={**os.environ, 'LC_ALL': 'C.UTF-8', 'TERM': 'xterm', 'COLUMNS': '160'}); os.close(s); last = (0, ''); tail = head = ''; W = None; mb = lambda b: ar(round(b / 1048576))
         while True:
             try: b = os.read(m, 4096).decode('utf-8', 'replace')
             except OSError: break
@@ -429,6 +430,7 @@ class Apps:
     @classmethod
     def launch(c, i, n, cmd, step=0, env=None):
         def work():
+            if cmd[0] == 'flatpak' and not step: mon.Warm.opened(cmd[2])
             # What the program says goes through a pipe into memory: only its last words are kept, for the reason of a failure.
             # It was a file on the stick before, written for as long as the program ran, and a chatty program kept the stick busy.
             seen = {w[0] for w in wm.wins}; r, wo = os.pipe(); tail = bytearray()
@@ -496,7 +498,7 @@ class Machine:
         for p in Path('/sys/class/power_supply').glob('BAT*'):
             try: bat = [int((p / 'capacity').read_text()), (p / 'status').read_text().strip() != 'Discharging']
             except Exception: pass
-        v = run('wpctl', 'get-volume', '@DEFAULT_AUDIO_SINK@').stdout; m = re.search(r'([\d.]+)', v)
+        v = run('wpctl', 'get-volume', '@DEFAULT_AUDIO_SINK@', t=3).stdout; m = re.search(r'([\d.]+)', v)
         net = 'none'
         for l in c.nm('-t', '-f', 'TYPE,STATE,CONNECTION', 'device').stdout.splitlines():
             t = c.cut(l)
@@ -581,6 +583,8 @@ class Machine:
             time.sleep(2)
     @staticmethod
     def power(v):
+        # The page has gone dark; what lies under it goes dark too, so nothing flashes on the way out.
+        if v in ('poweroff', 'reboot'): run('xsetroot', '-solid', '#000000', t=3)
         if v in ('poweroff', 'reboot', 'suspend'): run('systemctl', v)
         return 1
     # Saving power, balanced, or fast.
@@ -744,17 +748,17 @@ class Snd:
         return next((a for k, a in c.OWN if re.search(k, d + ' ' + (p.get('device.profile.description') or ''))), 'سماعة الجهاز' if out else 'ميكروفون الجهاز')
     @staticmethod
     def list(_=None):
-        try: J = json.loads(run('pw-dump').stdout)
+        try: J = json.loads(run('pw-dump', t=5).stdout)
         except Exception: return None
         cur = {}
-        for k, n in (('Audio/Sink', '@DEFAULT_AUDIO_SINK@'), ('Audio/Source', '@DEFAULT_AUDIO_SOURCE@')): m = re.match(r'id (\d+)', run('wpctl', 'inspect', n).stdout); cur[k] = int(m[1]) if m else 0
+        for k, n in (('Audio/Sink', '@DEFAULT_AUDIO_SINK@'), ('Audio/Source', '@DEFAULT_AUDIO_SOURCE@')): m = re.match(r'id (\d+)', run('wpctl', 'inspect', n, t=4).stdout); cur[k] = int(m[1]) if m else 0
         R = {'Audio/Sink': [], 'Audio/Source': []}
         for o in J:
             p = (o.get('info') or {}).get('props') or {}; k = p.get('media.class')
             if k in R: R[k].append([o['id'], Snd.name(p, k == 'Audio/Sink'), o['id'] == cur[k]])
         for L in R.values():
             for x in [x for x in L if sum(y[1] == x[1] for y in L) > 1]: x[1] += ' ' + ar(1 + sum(y[1].startswith(x[1] + ' ') for y in L))
-        m = re.search(r'([\d.]+)', run('wpctl', 'get-volume', '@DEFAULT_AUDIO_SOURCE@').stdout)
+        m = re.search(r'([\d.]+)', run('wpctl', 'get-volume', '@DEFAULT_AUDIO_SOURCE@', t=4).stdout)
         return {'out': R['Audio/Sink'], 'in': R['Audio/Source'], 'mic': round(float(m[1]) * 100) if m else None}
     @staticmethod
     def use(i): return run('wpctl', 'set-default', str(int(i))).returncode == 0
@@ -845,8 +849,10 @@ class Term:
         import pty, fcntl, termios, struct
         c.n += 1; i = str(c.n); pid, fd = pty.fork()
         if pid == 0:
-            os.chdir(HOME); e = {**os.environ, 'TERM': 'xterm-256color', 'COLORTERM': 'truecolor', 'LANG': 'ar_SA.UTF-8', 'LC_MESSAGES': 'C.UTF-8', 'LC_TIME': 'C.UTF-8', 'LANGUAGE': 'en', 'UFAST_TERM': '1'}; e.pop('LC_ALL', None)
-            os.execvpe('bash', ['bash'] + (['-c', a['run'] + '; echo; exec bash'] if a.get('run') else []), e)
+            g = lambda k: re.sub(r'[^ -~]', '', str(a.get(k) or ''))[:60]
+            os.chdir(HOME); e = {**os.environ, 'TERM': 'xterm-256color', 'COLORTERM': 'truecolor', 'LANG': 'ar_SA.UTF-8', 'LC_MESSAGES': 'C.UTF-8', 'LC_TIME': 'C.UTF-8', 'LC_NUMERIC': 'C.UTF-8', 'LANGUAGE': 'en', 'UFAST_TERM': '2', 'UFAST_KEY': g('key'), 'UFAST_LANG': 'en' if a.get('lang') == 'en' else 'ar', 'UFAST_HIJRI': g('hj'), 'UFAST_PRAYER': g('pr')}; e.pop('LC_ALL', None)
+            sh = ['bash', '--rcfile', str(HERE / 'shellrc'), '-i']
+            os.execvpe('bash', ['bash', '-c', a['run'] + f'; echo; UFAST_QUIET=1 exec {shlex.join(sh)}'] if a.get('run') else sh, e)
         c.all[i] = (pid, fd); c.size({'i': i, **a}); return i
     @classmethod
     def size(c, a):
@@ -1008,7 +1014,7 @@ class Up:
         p = (a or {}).get('path') or ''
         if not p.endswith('.squashfs') or not os.path.isfile(p): return {'ok': False, 'why': 'type'}
         r = run('sudo', '-n', '/usr/lib/ufast/guard', 'update', p, t=900)
-        return {'ok': r.returncode == 0, 'name': os.path.basename(p), 'why': '' if r.returncode == 0 else 'sig' if r.returncode == 6 else 'fail'}
+        return {'ok': r.returncode == 0, 'name': os.path.basename(p), 'why': '' if r.returncode == 0 else {6: 'sig', 7: 'ro', 8: 'again', 9: 'iso', 10: 'room'}.get(r.returncode, 'fail')}
     @staticmethod
     def remove(a):
         r = run('sudo', '-n', '/usr/lib/ufast/guard', 'updrm', os.path.basename((a or {}).get('name', '') or 'x'), t=30)
@@ -1058,6 +1064,12 @@ class Up:
         bad = bool(new) and Up.fell().split('|')[0] == new
         return {'ok': True, 'cur': cur, 'new': new, 'bad': bad and Up._newer(new, cur), 'avail': bool(new) and not bad and Up._newer(new, cur),
                 'notes': str(m.get('notes', ''))[:4000], 'file': os.path.basename(str(m.get('file', ''))), 'sha256': str(m.get('sha256', '')).lower(), 'size': m.get('size', 0)}
+    # where the speed check reads: the present update file, a few seconds of it
+    @staticmethod
+    def piece():
+        try: f = os.path.basename(str(Up.feed('latest').get('file', '')))
+        except Exception: f = ''
+        return Up.base() + ('updates/' + f if re.fullmatch(r'ufast-upd-[\w.-]+\.squashfs', f) else 'latest.json')
     @staticmethod
     def _online(a):
         # Download the small update over https, verify its SHA-256, then hand it to the safe installer.
@@ -1066,8 +1078,13 @@ class Up:
         if not re.fullmatch(r'ufast-upd-[\w.-]+\.squashfs', file) or not re.fullmatch(r'[0-9a-f]{64}', sha): return {'ok': False, 'why': 'sha'}
         tmp = str(DATA / file)
         try:
-            req = urllib.request.Request(Up.base() + 'updates/' + file, headers={'User-Agent': 'ufast'})
-            with urllib.request.urlopen(req, timeout=180) as r, open(tmp, 'wb') as f: shutil.copyfileobj(r, f)
+            n = [0, 0.]; z = int(a.get('size') or 0)
+            with open(tmp, 'wb') as f:
+                def give(d):
+                    f.write(d); n[0] += len(d)
+                    if z and time.time() - n[1] > .4: n[1] = time.time(); tell('PC.upn', min(99, round(n[0] / z * 100)))
+                pull.pull(Up.base() + 'updates/' + file, give)
+            tell('PC.upn', 100)
         except Exception:
             try: os.remove(tmp)
             except OSError: pass
@@ -1080,7 +1097,7 @@ class Up:
         r = run('sudo', '-n', '/usr/lib/ufast/guard', 'update', tmp, t=900)
         try: os.remove(tmp)
         except OSError: pass
-        return {'ok': r.returncode == 0, 'name': file, 'why': '' if r.returncode == 0 else 'sig' if r.returncode == 6 else 'fail'}
+        return {'ok': r.returncode == 0, 'name': file, 'why': '' if r.returncode == 0 else {6: 'sig', 7: 'ro', 8: 'again', 9: 'iso', 10: 'room'}.get(r.returncode, 'fail')}
 
 # The graphics card. NVIDIA's own driver is large, so it comes only when asked for, as a layer on the stick that is woken at the next start.
 class Gpu:
@@ -1123,18 +1140,11 @@ class Gpu:
                     p = subprocess.Popen(['sudo', '-n', '/usr/lib/ufast/guard', 'gpu', x, M[x]['sha256']], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                     for u in M[x]['parts']:
                         if not u.startswith('https://raw.githubusercontent.com/'): raise OSError('address')
-                        for k in range(4):           # a piece that breaks off is taken up again where it stopped
-                            try:
-                                got = 0 if k == 0 else got
-                                with urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'ufast', **({'Range': f'bytes={got}-'} if got else {})}), timeout=60) as r:
-                                    if got and r.status != 206: r.read(got)
-                                    while d := r.read(1 << 18):
-                                        p.stdin.write(d); n += len(d); got += len(d)
-                                        if time.time() - last > .5: last = time.time(); say(p=min(99, round(n / Z * 100)))
-                                break
-                            except (TimeoutError, ConnectionError, OSError) as e:
-                                if isinstance(e, BrokenPipeError) or k == 3: raise
-                                time.sleep(2)
+                        def give(d):
+                            nonlocal n, last
+                            p.stdin.write(d); n += len(d)
+                            if time.time() - last > .5: last = time.time(); say(p=min(99, round(n / Z * 100)))
+                        pull.pull(u, give)
                     p.stdin.close(); say(p=99)
                     if p.wait(600): raise OSError(f'guard {p.returncode}')
                 c.busy = {}; tell('PC.gpu', {'ok': 1})
@@ -1201,10 +1211,12 @@ class Ear:
         def work():
             f = c.file(who); f.parent.mkdir(parents=True, exist_ok=True); t = f.with_suffix('.part'); h = hashlib.sha256(); n = 0; last = 0
             try:
-                with urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'ufast'}), timeout=60) as r, open(t, 'wb') as o:
-                    while d := r.read(1 << 18):
+                with open(t, 'wb') as o:
+                    def give(d):
+                        nonlocal n, last
                         o.write(d); h.update(d); n += len(d)
                         if time.time() - last > .6: last = time.time(); say(p=round(n / z * 100))
+                    pull.pull(u, give)
                 if h.hexdigest() != x: raise OSError('fingerprint ' + h.hexdigest())
                 os.replace(t, f); c.busy.discard(who); say(ok=1)
             except OSError as e: print('ear', repr(e), file=sys.stderr); t.unlink(missing_ok=True); c.busy.discard(who); say(err=1)
@@ -1370,7 +1382,7 @@ def paperit(a):
     a = a or {}
     if a.get('f'): f = Files.safe(a['f']); ui(lambda: PrintBox.show_(desk, Path(f), Path(f).stem)); return 1
     h, t = str(a.get('html', '')), str(a.get('t', 'ufast')); ui(lambda: PrintBox.page(h, t)); return 1
-ASK = {'keep': keep.Keep.info, 'keepset': keep.Keep.set, 'keepgo': keep.Keep.go, 'keepback': keep.Keep.back, 'vault': vault, 'prt': keep.Prt.list, 'prtfind': keep.Prt.find, 'prtadd': keep.Prt.add, 'prtrm': keep.Prt.drop, 'prtmain': keep.Prt.main, 'prtstop': keep.Prt.stop, 'print': paperit,
+ASK = {'sndfix': care.fix, 'now': mon.Now.look, 'procs': lambda _=None: mon.Procs.look(Apps.flat), 'procend': mon.Procs.end, 'line': lambda _=None: mon.Line.check(tell, Up.piece), 'thin': lambda _=None: Doze.thin(), 'again': lambda _=None: Path('/run/ufast/bootfixed').exists() and ' /run/ufast/data ext3 ' in open('/proc/mounts').read(), 'health': care.read, 'skin': dress.wear, 'keep': keep.Keep.info, 'keepset': keep.Keep.set, 'keepgo': keep.Keep.go, 'keepback': keep.Keep.back, 'vault': vault, 'prt': keep.Prt.list, 'prtfind': keep.Prt.find, 'prtadd': keep.Prt.add, 'prtrm': keep.Prt.drop, 'prtmain': keep.Prt.main, 'prtstop': keep.Prt.stop, 'print': paperit,
        'talkkey': talk_key, 'state': Machine.state, 'kit': kit.Kit.info, 'kitget': kit.Kit.fetch, 'kitdrop': kit.Kit.drop, 'kitrest': lambda a: kit.Brain.stop(), 'fopen': film.Media.open, 'fhear': film.Words.go, 'ffix': film.fix, 'fbegin': film.Cut.begin, 'fgo': film.Cut.go, 'fstop': film.stop, 'kitwarm': kit.Brain.warm, 'gpu': Gpu.info, 'gpuget': Gpu.fetch, 'gpudo': Gpu.do, 'hush': Quiet.set, 'earhas': Ear.has, 'earget': Ear.fetch, 'link': lambda a: Phone.get().do(a), 'linkst': lambda _=None: Phone.get().state(), 'vol': Machine.vol, 'bright': Machine.bright, 'wifi': Machine.wifi, 'join': Machine.join, 'screens': Machine.screens, 'size': Machine.size, 'about': Machine.about, 'load': Machine.load, 'power': Machine.power, 'mode': Machine.mode, 'disks': Machine.disks, 'setup': Machine.setup,
        'pkgadd': Pkg.add, 'uinfo': Up.info, 'uinstall': Up.install, 'urm': Up.remove, 'ucheck': Up.check, 'uonline': Up.online,
        'snds': Tunes.scan, 'ls': Files.ls, 'open': Files.open, 'trash': Files.trash, 'mkdir': Files.mkdir, 'paste': Files.paste, 'eject': Files.eject, 'lang': Keys.flip,
@@ -1423,8 +1435,8 @@ class Web(SimpleHTTPRequestHandler):
         if not s.ok(): return s.out(b'', code=403)
         p = unquote(urlparse(s.path).path)
         if p in ('/', '/index.html'):
-            h = (SITE / 'index.html').read_text(encoding='utf-8').replace('<html', '<html class="lite"' if LITE else '<html', 1).replace('</head>', '<link rel="stylesheet" href="/pc/pc.css"></head>').replace('<script src="native.js">', '<script src="native.js"></script><script src="/pc/pc.js"></script><script src="/pc/set.js">'); h = re.sub(r'(src|href)="([\w./-]+\.(?:js|css))"', rf'\1="\2?v={int((HERE / "pc.py").stat().st_mtime)}"', h); return s.out(h.encode(), 'text/html; charset=utf-8')
-        if p in ('/pc/pc.js', '/pc/pc.css', '/pc/start.html', '/pc/set.js', '/pc/xterm.js', '/pc/fit.js', '/pc/xterm.css'): return s.out((HERE / p[4:]).read_bytes(), {'s': 'text/css' if p.endswith('css') else 'text/javascript', 'l': 'text/html'}[p[-1]] + '; charset=utf-8')
+            h = (SITE / 'index.html').read_text(encoding='utf-8').replace('<html', '<html class="lite"' if LITE else '<html', 1).replace('</head>', '<link rel="stylesheet" href="/pc/pc.css"></head>').replace('<script src="native.js">', '<script src="native.js"></script><script src="/pc/pc.js"></script><script src="/pc/set.js"></script><script src="/pc/mon.js">'); h = re.sub(r'(src|href)="([\w./-]+\.(?:js|css))"', rf'\1="\2?v={int((HERE / "pc.py").stat().st_mtime)}"', h); return s.out(h.encode(), 'text/html; charset=utf-8')
+        if p in ('/pc/pc.js', '/pc/pc.css', '/pc/start.html', '/pc/set.js', '/pc/mon.js', '/pc/xterm.js', '/pc/fit.js', '/pc/xterm.css'): return s.out((HERE / p[4:]).read_bytes(), {'s': 'text/css' if p.endswith('css') else 'text/javascript', 'l': 'text/html'}[p[-1]] + '; charset=utf-8')
         if p.startswith('/appicon/'):
             r = Apps.icon(p[9:]); return s.out(*r) if r else s.out(b'', code=404)
         if p.startswith('/winicon/'):
@@ -1663,16 +1675,6 @@ class Look:
         QGuiApplication.styleHints().setColorScheme(Qt.ColorScheme.Dark if c.dark else Qt.ColorScheme.Light); c.bake()
         for p in c.pages: a = QWebEngineSettings.WebAttribute.ShowScrollBars; p.setAttribute(a, False); p.setAttribute(a, True)     # makes open pages follow at once
         for f in list(c.subs): f()
-        subprocess.Popen(['gsettings', 'set', 'org.gnome.desktop.interface', 'color-scheme', 'prefer-dark' if c.dark else 'default'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); subprocess.Popen(['gsettings', 'set', 'org.gnome.desktop.interface', 'cursor-theme', 'ufast'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        # Frames of other programs follow the same light or dark look.
-        f = Path(os.environ.get('XDG_RUNTIME_DIR', '/tmp')) / 'openbox.xml'
-        try:
-            for v in '3.0', '4.0':
-                d = HOME / f'.config/gtk-{v}/settings.ini'; t = f'[Settings]\ngtk-application-prefer-dark-theme={int(c.dark)}\ngtk-font-name=Readex Pro 11\n'; d.parent.mkdir(parents=True, exist_ok=True)
-                if not d.exists() or d.read_text() != t: d.write_text(t)
-            a = f.read_text(encoding='utf-8'); b = re.sub('<name>ufast(-dark)?</name>', f'<name>ufast{"-dark" if c.dark else ""}</name>', a, count=1)
-            if a != b: f.write_text(b, encoding='utf-8'); subprocess.Popen(['openbox', '--reconfigure'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        except OSError: pass
     @classmethod
     def pal(c): return dict(frame='#111a28', card='#1b2738', page='#0f1723', ink='#eaf0f6', mute='#a3b3c2', edge='#31425a', hov='#26364b', on='#04211f') if c.dark else dict(frame='#dfe9eb', card='#ffffff', page='#f4f7f8', ink='#0e1c22', mute='#4c5e67', edge='#c9d6da', hov='#cfdcdf', on='#ffffff')
     @classmethod
@@ -2040,6 +2042,60 @@ class Popup(Solo):
     def __init__(s, o): super().__init__(); s.setWindowRole('web'); s.v.titleChanged.connect(lambda t: (s.setWindowTitle(t), s.ti.setText(t[:50]))); s.v.page().windowCloseRequested.connect(s.close); place(s, 560, 640); s.show(); Popup.all.append(s)
     def closeEvent(s, e): super().closeEvent(e); s.v.setPage(None); s in Popup.all and Popup.all.remove(s)
 
+class Doze:
+    """Pages of the browser nobody looks at. After a minute and a half they stand still; after a long while, or when memory runs short, they are
+    put away and come back by themselves when they are opened. The engine says itself what may be lost by it (sound that plays, a form that is
+    being filled in), and it is never taken further than that. Sites that may send notices stay awake."""
+    seen = {}
+    @staticmethod
+    def pages():
+        try: b = Browser.me; on = b is not None and b.isVisible() and not b.isMinimized(); L = [(b.k.widget(i), on and b.k.widget(i) is b.v()) for i in range(b.k.count())] if b is not None else []
+        except RuntimeError: return []
+        return [(v, x) for v, x in L if isinstance(v, QWebEngineView)]
+    @staticmethod
+    def calls(p):
+        try: return any(q.permissionType() == QWebEnginePermission.PermissionType.Notifications and q.state() == QWebEnginePermission.State.Granted for q in p.profile().listPermissionsForOrigin(p.url()))
+        except (AttributeError, RuntimeError, TypeError): return True
+    # A page is asked first whether something was written in it that is not sent yet; then it only stands still. Standing still takes a moment,
+    # and only after that can it be put away, if it was not opened meanwhile.
+    ASK = "(()=>[...document.querySelectorAll('input,textarea')].some(e=>e.type!=='hidden'&&(/checkbox|radio/.test(e.type)?e.checked!==e.defaultChecked:e.value!==e.defaultValue&&e.value.trim()))||[...document.querySelectorAll('[contenteditable]:not([contenteditable=false])')].some(e=>e.innerText.trim()))()"
+    @classmethod
+    def away(c, p, k=0):
+        S = QWebEnginePage.LifecycleState
+        def put(k):
+            try:
+                if p.isVisible() or p.lifecycleState() != S.Frozen or p.recommendedState() != S.Discarded: return
+                p.setLifecycleState(S.Discarded)
+                if p.lifecycleState() != S.Discarded and k < 8: QTimer.singleShot(500, lambda: put(k + 1))
+            except RuntimeError: pass
+        def said(x):
+            try:
+                if x is not False or p.isVisible(): return None if p.isVisible() else p.setLifecycleState(S.Frozen)
+                p.setLifecycleState(S.Frozen); QTimer.singleShot(400, lambda: put(0))
+            except RuntimeError: pass
+        try:
+            if p.lifecycleState() == S.Frozen: p.setLifecycleState(S.Active)
+            p.runJavaScript(c.ASK, QWebEngineScript.ScriptWorldId.ApplicationWorld.value, said)
+        except RuntimeError: pass
+    @classmethod
+    def look(c, now=False):
+        S = QWebEnginePage.LifecycleState; t = time.time(); m = mon.mem(); free = m.get('MemAvailable', 0) / max(1, m.get('MemTotal', 1)); n = 0; keep = {}
+        for v, on in c.pages():
+            p = v.page(); k = id(p); q = p.lifecycleState()
+            if on or v.isVisible() or p.isLoading() or p.recentlyAudible(): keep[k] = t; continue
+            keep[k] = c.seen.get(k, t); idle = t - keep[k]; best = p.recommendedState()
+            if best == S.Active or q != S.Discarded and c.calls(p): continue
+            if q != S.Discarded and (now or idle > (120 if free < .15 else 900 if free < .4 else 3600)):
+                c.away(p); n += 1
+            elif q == S.Active and (now or idle > 90): p.setLifecycleState(S.Frozen); n += 1
+        c.seen = keep; return n
+    @classmethod
+    def begin(c): c.tm = QTimer(app); c.tm.setInterval(30000); c.tm.timeout.connect(lambda: c.look()); c.tm.start()
+    # «Save memory» in the system monitor: what came free, in bytes
+    @classmethod
+    def thin(c, _=None):
+        a = mon.mem().get('MemAvailable', 0); d = threading.Event(); r = [0]; ui(lambda: (r.__setitem__(0, c.look(True)), d.set())); d.wait(4); mon.Thin.trim(); time.sleep(3.5); return {'free': max(0, mon.mem().get('MemAvailable', 0) - a), 'n': r[0]}
+
 class WebApp(Solo):
     open = {}
     @classmethod
@@ -2369,7 +2425,17 @@ QFrame#dn{{background:{soft}}}QFrame#dn:hover{{background:{hov}}}QScrollBar:vert
 def browser(make=True): return Browser.me or (Browser() if make else None)
 
 def download(d):
-    d.setDownloadDirectory(str(DOWN)); d.accept(); Browser.downs.append(d); del Browser.downs[:-12]; b = Browser.me; b.down(d) if b and b.lead else say('بدأ التنزيل', d.downloadFileName())
+    d.setDownloadDirectory(str(DOWN)); d.accept(); Browser.downs.append(d); del Browser.downs[:-12]; b = Browser.me
+    try: seen = b is not None and b.isVisible()
+    except RuntimeError: seen = False
+    if seen: b.down(d)
+    if not seen or b.mini: say('بدأ التنزيل', d.downloadFileName())
+    # A link that opened a blank page only to bring a file: the page has nothing to show, so it goes.
+    def blank(p=d.page()):
+        try:
+            if b is not None and p is not None and not p.isLoading() and p.url().isEmpty() and b.t.count() > 1: i = next((i for i in range(b.k.count()) if isinstance(b.k.widget(i), QWebEngineView) and b.k.widget(i).page() is p), -1); i >= 0 and b.shut(i)
+        except RuntimeError: pass
+    QTimer.singleShot(1200, blank)
     told = []
     def end():
         if d.isFinished() and not told and d.state() != QWebEngineDownloadRequest.DownloadState.DownloadCancelled: told.append(1); ok = d.state() == QWebEngineDownloadRequest.DownloadState.DownloadCompleted; ok and Pkg.src.update({str(DOWN / d.downloadFileName()): d.url().host()}); say('اكتمل التنزيل' if ok else 'لم يكتمل التنزيل', d.downloadFileName())
@@ -2417,7 +2483,10 @@ def control():
         except Exception as e: print('key', repr(e), file=sys.stderr)
 
 if __name__ == '__main__':
-    signal.signal(signal.SIGINT, signal.SIG_DFL); os.environ.setdefault('QTWEBENGINE_CHROMIUM_FLAGS', '--autoplay-policy=no-user-gesture-required')
+    # One mistake in one place must not take the whole desktop with it: it is written down, and everything else goes on.
+    def slip(t, v, b): import traceback; traceback.print_exception(t, v, b); care.note('a mistake inside the desktop: ' + repr(v)[:200] + ' ' + ' < '.join(f'{x.name}:{x.lineno}' for x in traceback.extract_tb(b)[-3:]), False)
+    sys.excepthook = slip
+    signal.signal(signal.SIGINT, signal.SIG_DFL); os.environ.setdefault('QTWEBENGINE_CHROMIUM_FLAGS', '--autoplay-policy=no-user-gesture-required --enable-features=ParallelDownloading:request_count/6/min_slice_size/1048576 --renderer-process-limit=' + ('4 --js-flags=--max-semi-space-size=4' if mon.mem().get('MemTotal', 0) < 6.5e9 else '8'))
     if LITE: os.environ['QTWEBENGINE_CHROMIUM_FLAGS'] += ' --disable-gpu'; os.environ['QT_QUICK_BACKEND'] = 'software'
     else: os.environ['QTWEBENGINE_CHROMIUM_FLAGS'] += ' --enable-gpu-rasterization'   # smoother scrolling; cards on the engine's own list of bad ones still draw by the processor
     QLoggingCategory.setFilterRules('js=false')   # every page's console notes went into the log on the stick
@@ -2434,8 +2503,8 @@ if __name__ == '__main__':
     except OSError: pass
     def prof(n):
         # From a stick, the pages' stored copies stay in memory: written to the stick they kept it busy while browsing, and everything else waited.
-        mem = n == 'desk' or LIVE; big = os.sysconf('SC_PHYS_PAGES') * os.sysconf('SC_PAGE_SIZE') > 6 << 30
-        p = QWebEngineProfile(n, app); p.setHttpCacheType(QWebEngineProfile.HttpCacheType.MemoryHttpCache if mem else QWebEngineProfile.HttpCacheType.DiskHttpCache); p.setHttpCacheMaximumSize((48 if n == 'desk' else (128 if big else 64) if LIVE else 160) << 20); p.setPersistentStoragePath(str(DATA / n)); p.setCachePath(str(HOME / '.cache/ufast' / n)); p.setHttpAcceptLanguage('ar,en;q=0.7'); s = p.settings(); A = QWebEngineSettings.WebAttribute
+        mem = n == 'desk' or LIVE; big = os.sysconf('SC_PHYS_PAGES') * os.sysconf('SC_PAGE_SIZE') > 6.5e9
+        p = QWebEngineProfile(n, app); p.setHttpCacheType(QWebEngineProfile.HttpCacheType.MemoryHttpCache if mem else QWebEngineProfile.HttpCacheType.DiskHttpCache); p.setHttpCacheMaximumSize((12 if n == 'desk' else (128 if big else 48) if LIVE else 200) << 20); p.setPersistentStoragePath(str(DATA / n)); p.setCachePath(str(HOME / '.cache/ufast' / n)); p.setHttpAcceptLanguage('ar,en;q=0.7'); s = p.settings(); A = QWebEngineSettings.WebAttribute
         for a in (A.FullScreenSupportEnabled, A.PdfViewerEnabled, A.ScreenCaptureEnabled, A.PluginsEnabled): s.setAttribute(a, True)
         s.setAttribute(A.ErrorPageEnabled, False); Look.pages.append(s)
         s.setFontFamily(QWebEngineSettings.FontFamily.StandardFont, 'Noto Sans Arabic'); return p
@@ -2454,6 +2523,11 @@ if __name__ == '__main__':
     kit.init(tell=tell, DATA=DATA, card=lambda: Gpu.now().startswith('on '))
     sec.init(tell=tell, ui=ui, run=run, DOWN=DOWN, DATA=DATA, HOME=HOME, LIVE=LIVE, Machine=Machine, Net=Net, Pick=Pick, host=lambda: type('H', (), {'fr': desk})())
     ASK['sec'] = sec.start; ASK['secstop'] = sec.stop; ASK['pick'] = sec.pick
+    # Pages that were playing when the sound service was renewed go on from where they were.
+    def heard(do):
+        js = "document.querySelectorAll('video,audio').forEach(m=>{if(!m.paused&&!m.ended){m.ufs=m.currentTime||.01}})" if do == 'hold' else "(()=>{let bad=0;document.querySelectorAll('video,audio').forEach(m=>{if(!m.ufs)return;const t=m.ufs;m.ufs=0;if(!m.error){m.play().catch(()=>0);return}if(/^(blob|mediastream):/.test(m.currentSrc||m.src)){bad=t;return}m.load();m.currentTime=t;m.play().catch(()=>0)});if(bad){if(/(^|\\.)youtube\\.com$/.test(location.hostname)&&location.pathname==='/watch'){const u=new URL(location.href);u.searchParams.set('t',Math.floor(bad)+'s');location.replace(u)}else location.reload()}})()"
+        ui(lambda: Quiet.pages(js))
+    care.begin(tell, heard); mon.Warm.begin(); mon.Thin.begin(); Doze.begin()
     threading.Thread(target=Prefs.apply, daemon=True).start(); threading.Thread(target=control, daemon=True).start()
     # The screen is locked before the computer sleeps, so it wakes up to the lock.
     try:

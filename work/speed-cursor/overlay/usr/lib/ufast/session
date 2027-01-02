@@ -3,8 +3,10 @@
 # The login hands this session one special power (waking the machine by alarm). The sandbox of the store's programs refuses to start with
 # any such power in hand, and then not one of them opens. So the session puts it down before anything else begins.
 [ -n "${UFAST_PLAIN:-}" ] || exec env UFAST_PLAIN=1 setpriv --inh-caps=-all --ambient-caps=-all "$0" "$@"
+# memory that was used and is free again goes back to the system sooner
+export MALLOC_ARENA_MAX=2 MALLOC_TRIM_THRESHOLD_=262144
 export XCURSOR_THEME=ufast LANG=ar_SA.UTF-8 XDG_CURRENT_DESKTOP=ufast QT_QPA_PLATFORM=xcb QT_QPA_PLATFORMTHEME=gtk3 XDG_DATA_DIRS=$HOME/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share
-/usr/lib/ufast/splash || xsetroot -solid '#06171d'
+/usr/lib/ufast/splash || xsetroot -solid '#050817'
 xsetroot -cursor_name left_ptr; xset s off -dpms
 setxkbmap -layout us,ara -option grp:alt_shift_toggle
 # Sealed files are opened first. The home folder is then another one, so it is entered anew.

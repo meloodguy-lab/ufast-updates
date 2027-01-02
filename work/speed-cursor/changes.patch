@@ -1,9 +1,9 @@
 --- a/opt/ufast/pc.py
 +++ b/opt/ufast/pc.py
-@@ -429,13 +429,21 @@
-     @classmethod
+@@ -431,13 +431,21 @@
      def launch(c, i, n, cmd, step=0, env=None):
          def work():
+             if cmd[0] == 'flatpak' and not step: mon.Warm.opened(cmd[2])
 -            seen = {w[0] for w in wm.wins}; f = open(DATA / 'last-run.log', 'w+b')
 -            try: p = subprocess.Popen(cmd, start_new_session=True, stdin=subprocess.DEVNULL, stdout=f, stderr=f, env={**os.environ, **(Gpu.env(i) if step == 0 else {}), **(env or {})})
 -            except OSError as e: return tell('PC.failed', i, n, str(e), '')
@@ -26,29 +26,29 @@
              if step == 0 and flat and re.search('not installed|runtime/|No such ref|missing|deploy', t, re.I):
                  tell('PC.mend', n); run('flatpak', 'repair', '--user', t=600); run('flatpak', 'update', '--user', '-y', i if not WEBS.get(i) else CHROME, t=900); return c.launch(i, n, cmd, 1, env)
              if step < 2 and re.search(r'GLX|EGL|vulkan|libGL|GPU|gpu process|dri|glx|OpenGL', t): tell('PC.mend', n); return c.launch(i, n, cmd, 2, {**(env or {}), 'LIBGL_ALWAYS_SOFTWARE': '1', 'GSK_RENDERER': 'cairo', 'QT_QUICK_BACKEND': 'software'})
-@@ -2411,6 +2419,8 @@
- if __name__ == '__main__':
-     signal.signal(signal.SIGINT, signal.SIG_DFL); os.environ.setdefault('QTWEBENGINE_CHROMIUM_FLAGS', '--autoplay-policy=no-user-gesture-required')
+@@ -2480,6 +2488,8 @@
+     sys.excepthook = slip
+     signal.signal(signal.SIGINT, signal.SIG_DFL); os.environ.setdefault('QTWEBENGINE_CHROMIUM_FLAGS', '--autoplay-policy=no-user-gesture-required --enable-features=ParallelDownloading:request_count/6/min_slice_size/1048576 --renderer-process-limit=' + ('4 --js-flags=--max-semi-space-size=4' if mon.mem().get('MemTotal', 0) < 6.5e9 else '8'))
      if LITE: os.environ['QTWEBENGINE_CHROMIUM_FLAGS'] += ' --disable-gpu'; os.environ['QT_QUICK_BACKEND'] = 'software'
 +    else: os.environ['QTWEBENGINE_CHROMIUM_FLAGS'] += ' --enable-gpu-rasterization'   # smoother scrolling; cards on the engine's own list of bad ones still draw by the processor
 +    QLoggingCategory.setFilterRules('js=false')   # every page's console notes went into the log on the stick
      ThreadingHTTPServer.daemon_threads = True; ThreadingHTTPServer.handle_error = lambda *a: None; srv = ThreadingHTTPServer(('127.0.0.1', PORT), Web); threading.Thread(target=srv.serve_forever, daemon=True).start()
      app.setQuitOnLastWindowClosed(False); app.setApplicationName('ufast'); QLocale.setDefault(LOCALE); app.setLayoutDirection(Qt.LayoutDirection.RightToLeft); app.setStyle('Fusion'); QApplication.setAttribute(Qt.ApplicationAttribute.AA_DontUseNativeDialogs)
      for n in ('qtbase', 'qt'): tr = QTranslator(app); tr.load(f'{n}_ar', QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)) and app.installTranslator(tr)
-@@ -2423,7 +2433,9 @@
+@@ -2492,7 +2502,9 @@
          if load('sweep.json', 0): [shutil.rmtree(HOME / '.cache/ufast' / d, ignore_errors=True) for d in ('desk', 'web')]; store('sweep.json', 0)
      except OSError: pass
      def prof(n):
--        p = QWebEngineProfile(n, app); p.setHttpCacheType(QWebEngineProfile.HttpCacheType.MemoryHttpCache if n == 'desk' else QWebEngineProfile.HttpCacheType.DiskHttpCache); p.setHttpCacheMaximumSize((48 if n == 'desk' else 160) << 20); p.setPersistentStoragePath(str(DATA / n)); p.setCachePath(str(HOME / '.cache/ufast' / n)); p.setHttpAcceptLanguage('ar,en;q=0.7'); s = p.settings(); A = QWebEngineSettings.WebAttribute
+-        p = QWebEngineProfile(n, app); p.setHttpCacheType(QWebEngineProfile.HttpCacheType.MemoryHttpCache if n == 'desk' else QWebEngineProfile.HttpCacheType.DiskHttpCache); p.setHttpCacheMaximumSize((12 if n == 'desk' else 200) << 20); p.setPersistentStoragePath(str(DATA / n)); p.setCachePath(str(HOME / '.cache/ufast' / n)); p.setHttpAcceptLanguage('ar,en;q=0.7'); s = p.settings(); A = QWebEngineSettings.WebAttribute
 +        # From a stick, the pages' stored copies stay in memory: written to the stick they kept it busy while browsing, and everything else waited.
-+        mem = n == 'desk' or LIVE; big = os.sysconf('SC_PHYS_PAGES') * os.sysconf('SC_PAGE_SIZE') > 6 << 30
-+        p = QWebEngineProfile(n, app); p.setHttpCacheType(QWebEngineProfile.HttpCacheType.MemoryHttpCache if mem else QWebEngineProfile.HttpCacheType.DiskHttpCache); p.setHttpCacheMaximumSize((48 if n == 'desk' else (128 if big else 64) if LIVE else 160) << 20); p.setPersistentStoragePath(str(DATA / n)); p.setCachePath(str(HOME / '.cache/ufast' / n)); p.setHttpAcceptLanguage('ar,en;q=0.7'); s = p.settings(); A = QWebEngineSettings.WebAttribute
++        mem = n == 'desk' or LIVE; big = os.sysconf('SC_PHYS_PAGES') * os.sysconf('SC_PAGE_SIZE') > 6.5e9
++        p = QWebEngineProfile(n, app); p.setHttpCacheType(QWebEngineProfile.HttpCacheType.MemoryHttpCache if mem else QWebEngineProfile.HttpCacheType.DiskHttpCache); p.setHttpCacheMaximumSize((12 if n == 'desk' else (128 if big else 48) if LIVE else 200) << 20); p.setPersistentStoragePath(str(DATA / n)); p.setCachePath(str(HOME / '.cache/ufast' / n)); p.setHttpAcceptLanguage('ar,en;q=0.7'); s = p.settings(); A = QWebEngineSettings.WebAttribute
          for a in (A.FullScreenSupportEnabled, A.PdfViewerEnabled, A.ScreenCaptureEnabled, A.PluginsEnabled): s.setAttribute(a, True)
          s.setAttribute(A.ErrorPageEnabled, False); Look.pages.append(s)
          s.setFontFamily(QWebEngineSettings.FontFamily.StandardFont, 'Noto Sans Arabic'); return p
 --- a/usr/lib/ufast/session
 +++ b/usr/lib/ufast/session
-@@ -13,6 +13,8 @@
+@@ -15,6 +15,8 @@
  dbus-update-activation-environment --systemd DISPLAY XAUTHORITY LANG XDG_CURRENT_DESKTOP XDG_DATA_DIRS
  systemctl --user start pipewire pipewire-pulse wireplumber 2>/dev/null &
  rm -f "$XDG_RUNTIME_DIR/openbox.xml"; /usr/lib/ufast/screen >/dev/null; openbox --config-file "$XDG_RUNTIME_DIR/openbox.xml" &
